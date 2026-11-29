@@ -15,7 +15,7 @@ function Page() {
   const list = useQuery({ queryKey: ["customers", search], queryFn: () => listCustomers({ data: { search } }) });
   return (
     <div className="space-y-5">
-      <h1 className="font-display text-4xl">Customers</h1>
+      <h1 className="text-[25px] font-semibold tracking-tight">Customers</h1>
       <Card>
         <form className="flex flex-wrap items-end gap-2" onSubmit={async (event) => {
           event.preventDefault();

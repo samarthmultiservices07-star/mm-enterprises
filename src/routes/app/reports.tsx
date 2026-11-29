@@ -17,7 +17,7 @@ function Page() {
   const data = query.data?.ok ? query.data.data : null;
   return (
     <div className="space-y-5">
-      <h1 className="font-display text-4xl">Trial balance</h1>
+      <h1 className="text-[25px] font-semibold tracking-tight">Trial balance</h1>
       <Card>
         <p className="text-sm text-muted">{data ? (data.balanced ? "Debits equal credits." : "Out of balance.") : "Loading…"} {data ? `${format(data.debit)} = ${format(data.credit)}` : ""}</p>
         <table className="mt-3 w-full text-sm"><tbody>

@@ -19,7 +19,7 @@ function Page() {
   if (!open) return <p className="text-sm">The owner has not opened expenses for your sign-in.</p>;
   return (
     <div className="space-y-5">
-      <h1 className="font-display text-4xl">Expenses</h1>
+      <h1 className="text-[25px] font-semibold tracking-tight">Expenses</h1>
       {error ? <Notice>{error}</Notice> : null}
       <Card>
         <form className="grid gap-3 sm:grid-cols-2" onSubmit={async (event) => {

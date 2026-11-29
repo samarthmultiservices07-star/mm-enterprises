@@ -180,7 +180,14 @@ export const postPayout = createServerFn({ method: "POST" }).middleware([authMid
 });
 export const failTransaction = createServerFn({ method: "POST" }).middleware([authMiddleware]).validator((input: unknown) => input).handler(async ({ data, context }) => write(context.userId, (sql, actor) => engine().then((mod) => mod.failTransaction(sql, actor, str(bag(data).id)))));
 export const reverseTransaction = createServerFn({ method: "POST" }).middleware([authMiddleware]).validator((input: unknown) => input).handler(async ({ data, context }) => write(context.userId, (sql, actor) => engine().then((mod) => mod.reverseTransaction(sql, actor, str(bag(data).id), str(bag(data).idempotencyKey)))));
-export const listTransactions = createServerFn({ method: "GET" }).middleware([authMiddleware]).handler(async ({ context }) => read(context.userId, (sql, actor) => engine().then((mod) => mod.listTransactions(sql, actor, {}))));
+export const listTransactions = createServerFn({ method: "POST" }).middleware([authMiddleware]).validator((input: unknown) => input).handler(async ({ data, context }) => {
+  const input = bag(data);
+  return read(context.userId, (sql, actor) => engine().then((mod) => mod.listTransactions(sql, actor, {
+    q: str(input.q),
+    serviceType: str(input.serviceType),
+    limit: 80,
+  })));
+});
 export const transactionDetail = createServerFn({ method: "POST" }).middleware([authMiddleware]).validator((input: unknown) => input).handler(async ({ data, context }) => read(context.userId, (sql, actor) => engine().then((mod) => mod.transactionDetail(sql, actor, str(bag(data).id)))));
 export const createDue = createServerFn({ method: "POST" }).middleware([authMiddleware]).validator((input: unknown) => input).handler(async ({ data, context }) => {
   const input = bag(data);

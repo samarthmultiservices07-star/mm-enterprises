@@ -13,7 +13,7 @@ function Page() {
   if (!open) return <p className="text-sm">The owner has not opened the audit log for your sign-in.</p>;
   return (
     <div className="space-y-5">
-      <h1 className="font-display text-4xl">Audit</h1>
+      <h1 className="text-[25px] font-semibold tracking-tight">Audit</h1>
       <Card><ul className="divide-y divide-line text-sm">{list.data?.ok ? list.data.data.map((row) => <li key={row.id} className="py-2">{row.action} · {row.actor ?? "—"}</li>) : null}</ul></Card>
     </div>
   );

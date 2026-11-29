@@ -26,7 +26,7 @@ function Page() {
   async function refresh() { await client.invalidateQueries({ queryKey: ["sources"] }); await client.invalidateQueries({ queryKey: ["dash"] }); }
   return (
     <div className="space-y-5">
-      <h1 className="font-display text-4xl">Accounts</h1>
+      <h1 className="text-[25px] font-semibold tracking-tight">Accounts</h1>
       {error ? <Notice>{error}</Notice> : null}
       <div className="grid gap-3 sm:grid-cols-2">
         <Card><p className="text-xs text-muted">Cash</p><p className="text-2xl">{data?.cash ? format(data.cash) : "—"}</p></Card>

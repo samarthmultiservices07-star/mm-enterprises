@@ -20,7 +20,7 @@ function TeamPage() {
   if (!owner) return <p className="text-sm">Team management is for the owner.</p>;
   return (
     <div className="space-y-5">
-      <h1 className="font-display text-4xl">Team</h1>
+      <h1 className="text-[25px] font-semibold tracking-tight">Team</h1>
       <p className="max-w-xl text-sm text-muted">Tick the modules this person can open. Team and settings stay with you. Hand them the code. They sign up with that email and password, then enter the code. Nothing is emailed.</p>
       <Card>
         <form className="space-y-4" onSubmit={async (event) => {

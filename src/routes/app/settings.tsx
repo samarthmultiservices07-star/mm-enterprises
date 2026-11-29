@@ -18,7 +18,7 @@ function Page() {
   const owner = business?.role === "OWNER";
   return (
     <div className="space-y-5">
-      <h1 className="font-display text-4xl">Settings</h1>
+      <h1 className="text-[25px] font-semibold tracking-tight">Settings</h1>
       <Card>
         <ThemeSwitch labeled />
         <p className="mt-2 text-xs text-muted">Saved on this sign-in. The public site stays white.</p>

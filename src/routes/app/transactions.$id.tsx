@@ -38,8 +38,8 @@ function Detail() {
   }
   return (
     <div className="space-y-5">
-      <Link to="/app/transactions" className="text-sm text-pine">All transactions</Link>
-      <h1 className="font-display text-4xl">{txn.customerName}</h1>
+      <Link to="/app/transactions" search={{ type: "all" }} className="text-sm text-pine">All transactions</Link>
+      <h1 className="text-[25px] font-semibold tracking-tight">{txn.customerName}</h1>
       <p className="text-sm text-muted">{txn.date} · {txn.serviceType === "PAYMENT_WITHDRAWAL" ? "Withdrawal" : "Transfer"} · {txn.status.replaceAll("_", " ")}</p>
       <div className="grid gap-3 sm:grid-cols-3">
         <Card><p className="text-xs text-muted">Principal</p><p className="text-xl">{format(txn.principal)}</p></Card>

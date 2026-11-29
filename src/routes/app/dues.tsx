@@ -16,7 +16,7 @@ function Page() {
   useEffect(() => { setDate(new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date())); }, []);
   return (
     <div className="space-y-5">
-      <h1 className="font-display text-4xl">Money due</h1>
+      <h1 className="text-[25px] font-semibold tracking-tight">Money due</h1>
       {error ? <Notice>{error}</Notice> : null}
       <Card>
         <form className="grid gap-3 sm:grid-cols-2" onSubmit={async (event) => {

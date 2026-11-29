@@ -21,7 +21,7 @@ function Page() {
   const expected = preview.data?.ok ? preview.data.data.expectedCash : null;
   return (
     <div className="space-y-5">
-      <h1 className="font-display text-4xl">Day close</h1>
+      <h1 className="text-[25px] font-semibold tracking-tight">Day close</h1>
       {error ? <Notice>{error}</Notice> : null}
       <Card>
         <p className="text-sm">Expected cash {expected ? format(expected) : "…"}</p>

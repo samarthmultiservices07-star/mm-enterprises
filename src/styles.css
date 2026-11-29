@@ -3,16 +3,16 @@
 /* Runtime tokens. Utilities point at these so a theme switch does not reload the page. */
 :root,
 [data-theme="light"] {
-  --mm-bg: #ffffff;
+  --mm-bg: #f6f7f8;
   --mm-surface: #ffffff;
-  --mm-surface-2: #f7f7f7;
-  --mm-surface-3: #f1f1f1;
-  --mm-hover: #f4f4f4;
+  --mm-surface-2: #f3f4f5;
+  --mm-surface-3: #f3f4f5;
+  --mm-hover: #f3f4f5;
   --mm-text: #111111;
-  --mm-text-2: #737373;
-  --mm-text-muted: #a0a0a0;
-  --mm-border: #e5e5e5;
-  --mm-border-2: #e5e5e5;
+  --mm-text-2: #71717a;
+  --mm-text-muted: #71717a;
+  --mm-border: #e5e7eb;
+  --mm-border-2: #e5e7eb;
   --mm-primary: #111111;
   --mm-primary-hover: #333333;
   --mm-on-primary: #ffffff;
@@ -20,37 +20,37 @@
   --mm-danger: #9b3a3a;
   --mm-warn: #8a5a2a;
   --mm-accent: #111111;
-  --mm-accent-soft: #737373;
+  --mm-accent-soft: #71717a;
   --mm-chart-bg: #ffffff;
-  --mm-chart-grid: #e5e5e5;
+  --mm-chart-grid: #e5e7eb;
   --mm-chart-1: #111111;
-  --mm-chart-2: #a0a0a0;
-  --mm-overlay: rgb(17 17 17 / 0.35);
+  --mm-chart-2: #a1a1aa;
+  --mm-overlay: rgb(0 0 0 / 0.45);
   color-scheme: light;
 }
 
 [data-theme="dark"] {
-  --mm-bg: #0a0a0a;
+  --mm-bg: #090909;
   --mm-surface: #111111;
-  --mm-surface-2: #171717;
-  --mm-surface-3: #1f1f1f;
-  --mm-hover: #202020;
-  --mm-text: #f5f5f5;
-  --mm-text-2: #a3a3a3;
-  --mm-text-muted: #737373;
-  --mm-border: #262626;
-  --mm-border-2: #333333;
+  --mm-surface-2: #191919;
+  --mm-surface-3: #191919;
+  --mm-hover: #191919;
+  --mm-text: #f4f4f4;
+  --mm-text-2: #a1a1a1;
+  --mm-text-muted: #a1a1a1;
+  --mm-border: #292929;
+  --mm-border-2: #292929;
   --mm-primary: #ffffff;
   --mm-primary-hover: #e6e6e6;
   --mm-on-primary: #111111;
   --mm-focus: #ffffff;
   --mm-danger: #e7a3a3;
   --mm-warn: #e0c090;
-  --mm-accent: #f5f5f5;
-  --mm-accent-soft: #a3a3a3;
+  --mm-accent: #f4f4f4;
+  --mm-accent-soft: #a1a1a1;
   --mm-chart-bg: #111111;
-  --mm-chart-grid: #262626;
-  --mm-chart-1: #f5f5f5;
+  --mm-chart-grid: #292929;
+  --mm-chart-1: #f4f4f4;
   --mm-chart-2: #737373;
   --mm-overlay: rgb(0 0 0 / 0.55);
   color-scheme: dark;
@@ -60,11 +60,11 @@
   --mm-bg: #071510;
   --mm-surface: #0b1c15;
   --mm-surface-2: #10251b;
-  --mm-surface-3: #163528;
+  --mm-surface-3: #10251b;
   --mm-hover: #18392a;
   --mm-text: #f1f5f2;
   --mm-text-2: #b0c4b8;
-  --mm-text-muted: #82998b;
+  --mm-text-muted: #b0c4b8;
   --mm-border: #1f3b2e;
   --mm-border-2: #294938;
   --mm-primary: #c8e6d0;
@@ -77,15 +77,15 @@
   --mm-accent-soft: #6ee7b7;
   --mm-chart-bg: #0b1c15;
   --mm-chart-grid: #1f3b2e;
-  --mm-chart-1: #c8e6d0;
-  --mm-chart-2: #34d399;
+  --mm-chart-1: #34d399;
+  --mm-chart-2: #6b8f7a;
   --mm-overlay: rgb(0 0 0 / 0.55);
   color-scheme: dark;
 }
 
 @theme inline {
-  --font-display: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
-  --font-sans: "Avenir Next", "Segoe UI", system-ui, sans-serif;
+  --font-display: Inter, ui-sans-serif, system-ui, sans-serif;
+  --font-sans: Inter, ui-sans-serif, system-ui, sans-serif;
   --color-paper: var(--mm-bg);
   --color-paper-2: var(--mm-hover);
   --color-card: var(--mm-surface);
