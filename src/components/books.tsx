@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Menu, X } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Button, Card, Field, Notice, TextInput } from "@/components/kit";
+import { ThemeSwitch } from "@/components/theme";
 import { UserButton } from "@/lib/auth/gates";
 import { acceptInvite, createBusiness, getContext } from "@/lib/mm/api";
 import { GRANTABLE_MODULES, moduleForPath, type ModuleId } from "@/lib/mm/modules";
@@ -21,13 +22,13 @@ export function newKey() {
   return crypto.randomUUID();
 }
 
-const ownerOnly = [["/app/team", "Team"], ["/app/settings", "Settings"]] as const;
+const ownerOnly = [["/app/team", "Team"]] as const;
 
 export function Shell({ role, modules, name, children }: { role: "OWNER" | "EMPLOYEE"; modules: ModuleId[]; name: string; children: ReactNode }) {
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const [open, setOpen] = useState(false);
   const granted = role === "OWNER" ? GRANTABLE_MODULES : GRANTABLE_MODULES.filter((item) => modules.includes(item.id));
-  const nav = [...granted.map((item) => [item.href, item.label] as const), ...(role === "OWNER" ? ownerOnly : [])];
+  const nav = [...granted.map((item) => [item.href, item.label] as const), ...(role === "OWNER" ? ownerOnly : []), ["/app/settings", "Settings"] as const];
   const links = (
     <nav className="mt-4 space-y-1">
       {nav.map(([href, label]) => {
@@ -44,15 +45,24 @@ export function Shell({ role, modules, name, children }: { role: "OWNER" | "EMPL
           <p className="px-2 pt-2 text-xs text-muted">{name}</p>
           {links}
         </div>
-        <UserButton />
+        <div className="space-y-3">
+          <ThemeSwitch labeled />
+          <UserButton />
+        </div>
       </aside>
       <div>
-        <header className="flex items-center justify-between border-b border-line px-4 py-3 md:hidden">
-          <button type="button" className="grid h-11 w-11 place-items-center rounded-xl border border-line" onClick={() => setOpen(true)} aria-label="Open menu"><Menu className="h-5 w-5" /></button>
-          <img src="/logo.png" alt="MM Enterprises" className="h-9 w-9 rounded-full object-cover" />
-          <UserButton />
+        <header className="sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-line bg-paper/90 px-4 py-3 backdrop-blur">
+          <div className="flex items-center gap-2">
+            <button type="button" className="grid h-11 w-11 place-items-center rounded-xl border border-line md:hidden" onClick={() => setOpen(true)} aria-label="Open menu"><Menu className="h-5 w-5" /></button>
+            <img src="/logo.png" alt="MM Enterprises" className="h-9 w-9 rounded-full object-cover md:hidden" />
+            <p className="hidden text-sm text-muted md:block">Payment made simple</p>
+          </div>
+          <div className="flex items-center gap-3">
+            <ThemeSwitch />
+            <div className="md:hidden"><UserButton /></div>
+          </div>
         </header>
-        {open ? <div className="fixed inset-0 z-20 bg-ink/30 md:hidden" onClick={() => setOpen(false)}><div className="h-full w-72 bg-card p-4" onClick={(event) => event.stopPropagation()}><button type="button" className="grid h-11 w-11 place-items-center" onClick={() => setOpen(false)} aria-label="Close menu"><X className="h-5 w-5" /></button>{links}</div></div> : null}
+        {open ? <div className="fixed inset-0 z-20 bg-overlay md:hidden" onClick={() => setOpen(false)}><div className="flex h-full w-72 flex-col bg-card p-4" onClick={(event) => event.stopPropagation()}><button type="button" className="grid h-11 w-11 place-items-center" onClick={() => setOpen(false)} aria-label="Close menu"><X className="h-5 w-5" /></button>{links}<div className="mt-auto pt-4"><ThemeSwitch labeled /></div></div></div> : null}
         <div className="mx-auto max-w-6xl px-4 py-6 md:px-8">{children}</div>
       </div>
     </div>
@@ -86,10 +96,15 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
           event.preventDefault();
           setPending(true);
           setError("");
-          const result = mode === "join" ? await acceptInvite({ data: { code: form.code } }) : await createBusiness({ data: { ...form, idempotencyKey: crypto.randomUUID() } });
-          setPending(false);
-          if (!result.ok) { setError(result.error); return; }
-          onDone();
+          try {
+            const result = mode === "join" ? await acceptInvite({ data: { code: form.code } }) : await createBusiness({ data: { ...form, idempotencyKey: crypto.randomUUID() } });
+            if (!result.ok) { setError(result.error); return; }
+            onDone();
+          } catch (error) {
+            setError(error instanceof Error ? error.message : "Could not save. Try again.");
+          } finally {
+            setPending(false);
+          }
         }}>
           {mode === "join" ? <Field label="Invite code"><TextInput value={form.code} onChange={set("code")} required className="uppercase" /></Field> : (
             <>

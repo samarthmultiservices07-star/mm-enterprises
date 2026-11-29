@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { useBooksQuery } from "@/components/books";
 import { Card, format, Select } from "@/components/kit";
+import { FlowChart } from "@/components/flow-chart";
 import { getDashboard } from "@/lib/mm/api";
 
 export const Route = createFileRoute("/app/")({ component: Dashboard });
@@ -31,6 +32,7 @@ function Dashboard() {
         <Card><p className="text-xs text-muted">Commission</p><p className="text-2xl">{data ? format(data.flows.commission) : "—"}</p></Card>
         <Card><p className="text-xs text-muted">Open transactions</p><p className="text-2xl">{data?.counts.pending ?? "—"}</p></Card>
       </div>
+      {data?.daily?.length ? <FlowChart points={data.daily} /> : null}
     </div>
   );
 }

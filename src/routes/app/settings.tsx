@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { useBooksQuery } from "@/components/books";
 import { Button, Card, Field, Notice, TextInput } from "@/components/kit";
+import { ThemeSwitch } from "@/components/theme";
 import { updateSettings } from "@/lib/mm/api";
 
 export const Route = createFileRoute("/app/settings")({ component: Page });
@@ -14,10 +15,15 @@ function Page() {
   const [phone, setPhone] = useState(business?.phone ?? "");
   const [address, setAddress] = useState(business?.address ?? "");
   const [rate, setRate] = useState(business?.commissionRate ?? "1");
-  if (business?.role !== "OWNER") return <p className="text-sm">Settings stay with the owner.</p>;
+  const owner = business?.role === "OWNER";
   return (
     <div className="space-y-5">
       <h1 className="font-display text-4xl">Settings</h1>
+      <Card>
+        <ThemeSwitch labeled />
+        <p className="mt-2 text-xs text-muted">Saved on this sign-in. The public site stays white.</p>
+      </Card>
+      {owner ? (
       <Card>
         <form className="space-y-3" onSubmit={async (event) => {
           event.preventDefault();
@@ -33,6 +39,7 @@ function Page() {
           <Button type="submit">Save</Button>
         </form>
       </Card>
+      ) : <p className="text-sm text-muted">Business details stay with the owner. Your theme is your own.</p>}
     </div>
   );
 }

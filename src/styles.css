@@ -1,31 +1,121 @@
 @import "tailwindcss";
 
-@theme {
+/* Runtime tokens. Utilities point at these so a theme switch does not reload the page. */
+:root,
+[data-theme="light"] {
+  --mm-bg: #ffffff;
+  --mm-surface: #ffffff;
+  --mm-surface-2: #f7f7f7;
+  --mm-surface-3: #f1f1f1;
+  --mm-hover: #f4f4f4;
+  --mm-text: #111111;
+  --mm-text-2: #737373;
+  --mm-text-muted: #a0a0a0;
+  --mm-border: #e5e5e5;
+  --mm-border-2: #e5e5e5;
+  --mm-primary: #111111;
+  --mm-primary-hover: #333333;
+  --mm-on-primary: #ffffff;
+  --mm-focus: #111111;
+  --mm-danger: #9b3a3a;
+  --mm-warn: #8a5a2a;
+  --mm-accent: #111111;
+  --mm-accent-soft: #737373;
+  --mm-chart-bg: #ffffff;
+  --mm-chart-grid: #e5e5e5;
+  --mm-chart-1: #111111;
+  --mm-chart-2: #a0a0a0;
+  --mm-overlay: rgb(17 17 17 / 0.35);
+  color-scheme: light;
+}
+
+[data-theme="dark"] {
+  --mm-bg: #0a0a0a;
+  --mm-surface: #111111;
+  --mm-surface-2: #171717;
+  --mm-surface-3: #1f1f1f;
+  --mm-hover: #202020;
+  --mm-text: #f5f5f5;
+  --mm-text-2: #a3a3a3;
+  --mm-text-muted: #737373;
+  --mm-border: #262626;
+  --mm-border-2: #333333;
+  --mm-primary: #ffffff;
+  --mm-primary-hover: #e6e6e6;
+  --mm-on-primary: #111111;
+  --mm-focus: #ffffff;
+  --mm-danger: #e7a3a3;
+  --mm-warn: #e0c090;
+  --mm-accent: #f5f5f5;
+  --mm-accent-soft: #a3a3a3;
+  --mm-chart-bg: #111111;
+  --mm-chart-grid: #262626;
+  --mm-chart-1: #f5f5f5;
+  --mm-chart-2: #737373;
+  --mm-overlay: rgb(0 0 0 / 0.55);
+  color-scheme: dark;
+}
+
+[data-theme="dark-green"] {
+  --mm-bg: #071510;
+  --mm-surface: #0b1c15;
+  --mm-surface-2: #10251b;
+  --mm-surface-3: #163528;
+  --mm-hover: #18392a;
+  --mm-text: #f1f5f2;
+  --mm-text-2: #b0c4b8;
+  --mm-text-muted: #82998b;
+  --mm-border: #1f3b2e;
+  --mm-border-2: #294938;
+  --mm-primary: #c8e6d0;
+  --mm-primary-hover: #d7f0de;
+  --mm-on-primary: #10251b;
+  --mm-focus: #6ee7b7;
+  --mm-danger: #e7b4b4;
+  --mm-warn: #e7d3a1;
+  --mm-accent: #34d399;
+  --mm-accent-soft: #6ee7b7;
+  --mm-chart-bg: #0b1c15;
+  --mm-chart-grid: #1f3b2e;
+  --mm-chart-1: #c8e6d0;
+  --mm-chart-2: #34d399;
+  --mm-overlay: rgb(0 0 0 / 0.55);
+  color-scheme: dark;
+}
+
+@theme inline {
   --font-display: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
   --font-sans: "Avenir Next", "Segoe UI", system-ui, sans-serif;
-  --color-paper: #f3f0e8;
-  --color-paper-2: #e6e0d2;
-  --color-card: #faf8f3;
-  --color-ink: #17211b;
-  --color-muted: #5c675f;
-  --color-faint: #8b928a;
-  --color-line: #ddd4c4;
-  --color-pine: #1e4d40;
-  --color-pine-2: #16382f;
-  --color-mist: #e5eee9;
-  --color-danger: #8d3b3b;
-  --color-warn: #8a5a2a;
+  --color-paper: var(--mm-bg);
+  --color-paper-2: var(--mm-hover);
+  --color-card: var(--mm-surface);
+  --color-ink: var(--mm-text);
+  --color-muted: var(--mm-text-2);
+  --color-faint: var(--mm-text-muted);
+  --color-line: var(--mm-border);
+  --color-line-2: var(--mm-border-2);
+  --color-pine: var(--mm-primary);
+  --color-pine-2: var(--mm-primary-hover);
+  --color-mist: var(--mm-surface-3);
+  --color-on-primary: var(--mm-on-primary);
+  --color-danger: var(--mm-danger);
+  --color-warn: var(--mm-warn);
+  --color-accent: var(--mm-accent);
+  --color-accent-soft: var(--mm-accent-soft);
+  --color-overlay: var(--mm-overlay);
 }
 
 @layer base {
   html {
     font-family: var(--font-sans);
-    color: var(--color-ink);
-    background: var(--color-paper);
+    color: var(--mm-text);
+    background: var(--mm-bg);
   }
   body {
     min-height: 100%;
     font-variant-numeric: tabular-nums;
+    background: var(--mm-bg);
+    color: var(--mm-text);
   }
   button:not(:disabled),
   [role="button"]:not(:disabled) {
@@ -34,11 +124,62 @@
   h1, h2, .font-display {
     font-family: var(--font-display);
   }
+  ::placeholder {
+    color: var(--mm-text-muted);
+  }
+  :focus-visible {
+    outline: 2px solid var(--mm-focus);
+    outline-offset: 2px;
+  }
+  :disabled {
+    cursor: not-allowed;
+  }
+  select,
+  input,
+  textarea {
+    background: var(--mm-surface);
+    color: var(--mm-text);
+    border-color: var(--mm-border);
+  }
+  table {
+    width: 100%;
+    border-color: var(--mm-border);
+  }
+  ::selection {
+    background: var(--mm-surface-3);
+    color: var(--mm-text);
+  }
+}
+
+.chart-surface {
+  background: var(--mm-chart-bg);
+  color: var(--mm-text);
+}
+.chart-grid {
+  stroke: var(--mm-chart-grid);
+}
+.chart-series-a {
+  fill: var(--mm-chart-1);
+}
+.chart-series-b {
+  fill: var(--mm-chart-2);
+}
+
+[data-sonner-toaster] {
+  --normal-bg: var(--mm-surface);
+  --normal-text: var(--mm-text);
+  --normal-border: var(--mm-border);
 }
 
 @media print {
   aside, .no-print { display: none !important; }
-  body { background: white; }
+  html, body {
+    --mm-bg: #ffffff;
+    --mm-surface: #ffffff;
+    --mm-text: #111111;
+    background: white;
+    color: #111111;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -23,7 +23,7 @@ function Home() {
           </nav>
           <div className="flex items-center gap-2">
             <Link to="/login" search={{ mode: "up" }} className="inline-flex min-h-11 items-center rounded-xl border border-line px-4 text-sm">Sign up</Link>
-            <Link to="/login" search={{ mode: "in" }} className="inline-flex min-h-11 items-center rounded-xl bg-pine px-4 text-sm font-medium text-paper">Log in</Link>
+            <Link to="/login" search={{ mode: "in" }} className="inline-flex min-h-11 items-center rounded-xl bg-pine px-4 text-sm font-medium text-on-primary">Log in</Link>
           </div>
         </div>
       </header>
@@ -33,7 +33,7 @@ function Home() {
           <h1 className="font-display text-5xl leading-none md:text-6xl">Payment made simple.</h1>
           <p className="max-w-md text-lg text-muted">A ledger for a money-transfer desk. Record what the customer paid, where it was sent, and the commission you actually earned.</p>
           <div className="flex flex-wrap gap-3">
-            <Link to="/login" search={{ mode: "up" }} className="inline-flex min-h-11 items-center rounded-xl bg-pine px-4 text-sm font-medium text-paper">Sign up</Link>
+            <Link to="/login" search={{ mode: "up" }} className="inline-flex min-h-11 items-center rounded-xl bg-pine px-4 text-sm font-medium text-on-primary">Sign up</Link>
             <Link to="/login" search={{ mode: "in" }} className="inline-flex min-h-11 items-center rounded-xl border border-line px-4 text-sm">Log in</Link>
           </div>
         </div>

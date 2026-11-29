@@ -1,7 +1,7 @@
 import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode, SelectHTMLAttributes } from "react";
 
 export function Button({ variant = "primary", className = "", ...props }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: "primary" | "ghost" | "danger" | "quiet" }) {
-  const styles = { primary: "bg-pine text-paper hover:bg-pine-2", ghost: "border border-line bg-card text-ink hover:bg-paper-2", danger: "border border-danger/40 text-danger", quiet: "bg-mist text-pine" }[variant];
+  const styles = { primary: "bg-pine text-on-primary hover:bg-pine-2", ghost: "border border-line bg-card text-ink hover:bg-paper-2", danger: "border border-danger/40 text-danger", quiet: "bg-mist text-ink" }[variant];
   return <button className={`inline-flex min-h-11 items-center justify-center rounded-xl px-4 text-sm font-medium disabled:opacity-50 ${styles} ${className}`} {...props} />;
 }
 

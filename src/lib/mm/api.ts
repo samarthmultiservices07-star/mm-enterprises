@@ -63,14 +63,6 @@ async function writeUser<T>(userId: string, fn: (sql: Sql) => Promise<T>) {
   }
 }
 
-type ServerCall<T> = (opts: { data?: unknown }) => Promise<T>;
-
-const post = <T,>(handler: (args: { data: unknown; context: { userId: string } }) => Promise<T>): ServerCall<T> =>
-  createServerFn({ method: "POST" })
-    .middleware([authMiddleware])
-    .validator((input: unknown) => input)
-    .handler(handler as never) as ServerCall<T>;
-
 export const getPublicProfile = createServerFn({ method: "GET" }).handler(async () => {
   const { getSql } = await import("@/lib/db");
   return (await engine()).getPublicProfile(await getSql());
@@ -87,7 +79,7 @@ export const getContext = createServerFn({ method: "GET" })
     }
   });
 
-export const createBusiness = post(async ({ data, context }) => {
+export const createBusiness = createServerFn({ method: "POST" }).middleware([authMiddleware]).validator((input: unknown) => input).handler(async ({ data, context }) => {
   const input = bag(data);
   return writeUser(context.userId, (sql) => engine().then((mod) => mod.createBusiness(sql, context.userId, {
     name: str(input.name), phone: str(input.phone), address: str(input.address), openingCash: str(input.openingCash),
@@ -96,14 +88,14 @@ export const createBusiness = post(async ({ data, context }) => {
   })));
 });
 
-export const acceptInvite = post(async ({ data, context }) => {
+export const acceptInvite = createServerFn({ method: "POST" }).middleware([authMiddleware]).validator((input: unknown) => input).handler(async ({ data, context }) => {
   const input = bag(data);
   const { getSql } = await import("@/lib/db");
   const user = await (await getSql()).query<{ email: string }>(`select email from "user" where id = $1`, [context.userId]);
   return writeUser(context.userId, (sql) => engine().then((mod) => mod.acceptInvite(sql, context.userId, user[0]?.email ?? "", str(input.code))));
 });
 
-export const updateSettings = post(async ({ data, context }) => {
+export const updateSettings = createServerFn({ method: "POST" }).middleware([authMiddleware]).validator((input: unknown) => input).handler(async ({ data, context }) => {
   const input = bag(data);
   return write(context.userId, (sql, actor) => engine().then((mod) => mod.updateSettings(sql, actor, {
     name: str(input.name), phone: str(input.phone), email: str(input.email), address: str(input.address),
@@ -112,7 +104,7 @@ export const updateSettings = post(async ({ data, context }) => {
   })));
 });
 
-export const saveBank = post(async ({ data, context }) => {
+export const saveBank = createServerFn({ method: "POST" }).middleware([authMiddleware]).validator((input: unknown) => input).handler(async ({ data, context }) => {
   const input = bag(data);
   if (str(input.id)) {
     return write(context.userId, (sql, actor) => engine().then((mod) => mod.updateBank(sql, actor, str(input.id), {
@@ -130,34 +122,34 @@ export const saveBank = post(async ({ data, context }) => {
   })));
 });
 
-export const revealBank = post(async ({ data, context }) => write(context.userId, (sql, actor) => engine().then((mod) => mod.revealBank(sql, actor, str(bag(data).id)))));
+export const revealBank = createServerFn({ method: "POST" }).middleware([authMiddleware]).validator((input: unknown) => input).handler(async ({ data, context }) => write(context.userId, (sql, actor) => engine().then((mod) => mod.revealBank(sql, actor, str(bag(data).id)))));
 export const listSources = createServerFn({ method: "GET" }).middleware([authMiddleware]).handler(async ({ context }) => read(context.userId, (sql, actor) => engine().then((mod) => mod.listSources(sql, actor))));
-export const postOpening = post(async ({ data, context }) => {
+export const postOpening = createServerFn({ method: "POST" }).middleware([authMiddleware]).validator((input: unknown) => input).handler(async ({ data, context }) => {
   const input = bag(data);
   return write(context.userId, (sql, actor) => engine().then((mod) => mod.postOpening(sql, actor, { target: str(input.target) === "UPI" ? "UPI" : "CASH", amount: str(input.amount), date: str(input.date), idempotencyKey: str(input.idempotencyKey) })));
 });
-export const postAdjustment = post(async ({ data, context }) => {
+export const postAdjustment = createServerFn({ method: "POST" }).middleware([authMiddleware]).validator((input: unknown) => input).handler(async ({ data, context }) => {
   const input = bag(data);
   return write(context.userId, (sql, actor) => engine().then((mod) => mod.postAdjustment(sql, actor, {
     target: str(input.target) === "UPI" ? "UPI" : str(input.target) === "BANK" ? "BANK" : "CASH", bankAccountId: str(input.bankAccountId), increase: input.increase !== false && input.increase !== "no",
     amount: str(input.amount), narration: str(input.narration), date: str(input.date), idempotencyKey: str(input.idempotencyKey),
   })));
 });
-export const transferFunds = post(async ({ data, context }) => {
+export const transferFunds = createServerFn({ method: "POST" }).middleware([authMiddleware]).validator((input: unknown) => input).handler(async ({ data, context }) => {
   const input = bag(data);
   return write(context.userId, (sql, actor) => engine().then((mod) => mod.transferFunds(sql, actor, {
     sourceMethod: str(input.sourceMethod), sourceBankId: str(input.sourceBankId), destMethod: str(input.destMethod), destBankId: str(input.destBankId),
     amount: str(input.amount), date: str(input.date), reference: str(input.reference), narration: str(input.narration), idempotencyKey: str(input.idempotencyKey),
   })));
 });
-export const saveCustomer = post(async ({ data, context }) => {
+export const saveCustomer = createServerFn({ method: "POST" }).middleware([authMiddleware]).validator((input: unknown) => input).handler(async ({ data, context }) => {
   const input = bag(data);
   return write(context.userId, (sql, actor) => engine().then((mod) => mod.saveCustomer(sql, actor, {
     id: str(input.id) || undefined, name: str(input.name), mobile: str(input.mobile), email: str(input.email), address: str(input.address), notes: str(input.notes),
   })));
 });
-export const listCustomers = post(async ({ data, context }) => read(context.userId, (sql, actor) => engine().then((mod) => mod.listCustomers(sql, actor, str(bag(data).search)))));
-export const createTransaction = post(async ({ data, context }) => {
+export const listCustomers = createServerFn({ method: "POST" }).middleware([authMiddleware]).validator((input: unknown) => input).handler(async ({ data, context }) => read(context.userId, (sql, actor) => engine().then((mod) => mod.listCustomers(sql, actor, str(bag(data).search)))));
+export const createTransaction = createServerFn({ method: "POST" }).middleware([authMiddleware]).validator((input: unknown) => input).handler(async ({ data, context }) => {
   const input = bag(data);
   const leg = (value: unknown) => {
     const row = bag(value);
@@ -174,23 +166,23 @@ export const createTransaction = post(async ({ data, context }) => {
     collection: leg(input.collection), payout: leg(input.payout), idempotencyKey: str(input.idempotencyKey),
   })));
 });
-export const postCollection = post(async ({ data, context }) => {
+export const postCollection = createServerFn({ method: "POST" }).middleware([authMiddleware]).validator((input: unknown) => input).handler(async ({ data, context }) => {
   const input = bag(data);
   return write(context.userId, (sql, actor) => engine().then((mod) => mod.postCollection(sql, actor, str(input.id), {
     amount: str(input.amount), method: str(input.method), bankAccountId: str(input.bankAccountId), date: str(input.date), reference: str(input.reference), idempotencyKey: str(input.idempotencyKey),
   })));
 });
-export const postPayout = post(async ({ data, context }) => {
+export const postPayout = createServerFn({ method: "POST" }).middleware([authMiddleware]).validator((input: unknown) => input).handler(async ({ data, context }) => {
   const input = bag(data);
   return write(context.userId, (sql, actor) => engine().then((mod) => mod.postPayout(sql, actor, str(input.id), {
     amount: str(input.amount), method: str(input.method), bankAccountId: str(input.bankAccountId), date: str(input.date), reference: str(input.reference), idempotencyKey: str(input.idempotencyKey),
   })));
 });
-export const failTransaction = post(async ({ data, context }) => write(context.userId, (sql, actor) => engine().then((mod) => mod.failTransaction(sql, actor, str(bag(data).id)))));
-export const reverseTransaction = post(async ({ data, context }) => write(context.userId, (sql, actor) => engine().then((mod) => mod.reverseTransaction(sql, actor, str(bag(data).id), str(bag(data).idempotencyKey)))));
+export const failTransaction = createServerFn({ method: "POST" }).middleware([authMiddleware]).validator((input: unknown) => input).handler(async ({ data, context }) => write(context.userId, (sql, actor) => engine().then((mod) => mod.failTransaction(sql, actor, str(bag(data).id)))));
+export const reverseTransaction = createServerFn({ method: "POST" }).middleware([authMiddleware]).validator((input: unknown) => input).handler(async ({ data, context }) => write(context.userId, (sql, actor) => engine().then((mod) => mod.reverseTransaction(sql, actor, str(bag(data).id), str(bag(data).idempotencyKey)))));
 export const listTransactions = createServerFn({ method: "GET" }).middleware([authMiddleware]).handler(async ({ context }) => read(context.userId, (sql, actor) => engine().then((mod) => mod.listTransactions(sql, actor, {}))));
-export const transactionDetail = post(async ({ data, context }) => read(context.userId, (sql, actor) => engine().then((mod) => mod.transactionDetail(sql, actor, str(bag(data).id)))));
-export const createDue = post(async ({ data, context }) => {
+export const transactionDetail = createServerFn({ method: "POST" }).middleware([authMiddleware]).validator((input: unknown) => input).handler(async ({ data, context }) => read(context.userId, (sql, actor) => engine().then((mod) => mod.transactionDetail(sql, actor, str(bag(data).id)))));
+export const createDue = createServerFn({ method: "POST" }).middleware([authMiddleware]).validator((input: unknown) => input).handler(async ({ data, context }) => {
   const input = bag(data);
   const kind = str(input.kind);
   const dueKind = kind === "PAYABLE" || kind === "CUSTOMER_DEPOSIT" ? kind : "RECEIVABLE";
@@ -199,14 +191,14 @@ export const createDue = post(async ({ data, context }) => {
     bankAccountId: str(input.bankAccountId), dueDate: str(input.date), narration: str(input.narration), idempotencyKey: str(input.idempotencyKey),
   })));
 });
-export const settleDue = post(async ({ data, context }) => {
+export const settleDue = createServerFn({ method: "POST" }).middleware([authMiddleware]).validator((input: unknown) => input).handler(async ({ data, context }) => {
   const input = bag(data);
   return write(context.userId, (sql, actor) => engine().then((mod) => mod.settleDue(sql, actor, str(input.id), {
     amount: str(input.amount), method: str(input.method), bankAccountId: str(input.bankAccountId), date: str(input.date), reference: str(input.reference), idempotencyKey: str(input.idempotencyKey),
   })));
 });
 export const listDues = createServerFn({ method: "GET" }).middleware([authMiddleware]).handler(async ({ context }) => read(context.userId, (sql, actor) => engine().then((mod) => mod.listDues(sql, actor))));
-export const createExpense = post(async ({ data, context }) => {
+export const createExpense = createServerFn({ method: "POST" }).middleware([authMiddleware]).validator((input: unknown) => input).handler(async ({ data, context }) => {
   const input = bag(data);
   return write(context.userId, (sql, actor) => engine().then((mod) => mod.createExpense(sql, actor, {
     category: str(input.category), amount: str(input.amount), method: str(input.method), bankAccountId: str(input.bankAccountId),
@@ -214,22 +206,57 @@ export const createExpense = post(async ({ data, context }) => {
   })));
 });
 export const listExpenses = createServerFn({ method: "GET" }).middleware([authMiddleware]).handler(async ({ context }) => read(context.userId, (sql, actor) => engine().then((mod) => mod.listExpenses(sql, actor))));
-export const getDashboard = post(async ({ data, context }) => {
+export const getDashboard = createServerFn({ method: "POST" }).middleware([authMiddleware]).validator((input: unknown) => input).handler(async ({ data, context }) => {
   const input = bag(data);
   return read(context.userId, (sql, actor) => engine().then((mod) => mod.dashboard(sql, actor, (str(input.preset) || "today") as DatePreset, str(input.from), str(input.to))));
 });
-export const runReport = post(async ({ data, context }) => {
+export const runReport = createServerFn({ method: "POST" }).middleware([authMiddleware]).validator((input: unknown) => input).handler(async ({ data, context }) => {
   const input = bag(data);
   return read(context.userId, (sql, actor) => engine().then((mod) => mod.trialBalance(sql, actor, str(input.asOf))));
 });
-export const closingPreview = post(async ({ data, context }) => read(context.userId, (sql, actor) => engine().then((mod) => mod.closingPreview(sql, actor, str(bag(data).date)))));
-export const confirmClosing = post(async ({ data, context }) => {
+export const closingPreview = createServerFn({ method: "POST" }).middleware([authMiddleware]).validator((input: unknown) => input).handler(async ({ data, context }) => read(context.userId, (sql, actor) => engine().then((mod) => mod.closingPreview(sql, actor, str(bag(data).date)))));
+export const confirmClosing = createServerFn({ method: "POST" }).middleware([authMiddleware]).validator((input: unknown) => input).handler(async ({ data, context }) => {
   const input = bag(data);
   return write(context.userId, (sql, actor) => engine().then((mod) => mod.confirmClosing(sql, actor, { date: str(input.date), actualCash: str(input.actualCash), notes: str(input.notes), idempotencyKey: str(input.idempotencyKey) })));
 });
 export const listClosings = createServerFn({ method: "GET" }).middleware([authMiddleware]).handler(async ({ context }) => read(context.userId, (sql, actor) => engine().then((mod) => mod.listClosings(sql, actor))));
-export const inviteEmployee = post(async ({ data, context }) => write(context.userId, (sql, actor) => engine().then((mod) => mod.inviteEmployee(sql, actor, str(bag(data).email), modulesOf(data)))));
-export const updateEmployeeModules = post(async ({ data, context }) => write(context.userId, (sql, actor) => engine().then((mod) => mod.updateEmployeeModules(sql, actor, str(bag(data).id), modulesOf(data)))));
+export const inviteEmployee = createServerFn({ method: "POST" }).middleware([authMiddleware]).validator((input: unknown) => input).handler(async ({ data, context }) => write(context.userId, (sql, actor) => engine().then((mod) => mod.inviteEmployee(sql, actor, str(bag(data).email), modulesOf(data)))));
+export const updateEmployeeModules = createServerFn({ method: "POST" }).middleware([authMiddleware]).validator((input: unknown) => input).handler(async ({ data, context }) => write(context.userId, (sql, actor) => engine().then((mod) => mod.updateEmployeeModules(sql, actor, str(bag(data).id), modulesOf(data)))));
 export const listEmployees = createServerFn({ method: "GET" }).middleware([authMiddleware]).handler(async ({ context }) => read(context.userId, (sql, actor) => engine().then((mod) => mod.listEmployees(sql, actor))));
-export const deactivateEmployee = post(async ({ data, context }) => write(context.userId, (sql, actor) => engine().then((mod) => mod.deactivateEmployee(sql, actor, str(bag(data).id)))));
+export const deactivateEmployee = createServerFn({ method: "POST" }).middleware([authMiddleware]).validator((input: unknown) => input).handler(async ({ data, context }) => write(context.userId, (sql, actor) => engine().then((mod) => mod.deactivateEmployee(sql, actor, str(bag(data).id)))));
 export const listAudit = createServerFn({ method: "GET" }).middleware([authMiddleware]).handler(async ({ context }) => read(context.userId, (sql, actor) => engine().then((mod) => mod.listAudit(sql, actor))));
+
+const THEME_VALUES = ["LIGHT", "DARK", "DARK_GREEN"] as const;
+
+export const getMyTheme = createServerFn({ method: "GET" })
+  .middleware([authMiddleware])
+  .handler(async ({ context }) => {
+    try {
+      const { getSql } = await import("@/lib/db");
+      const rows = await (await getSql()).query<{ theme: string }>(`select theme from user_preferences where user_id = $1`, [context.userId]);
+      const theme = rows[0]?.theme;
+      return { ok: true as const, data: { theme: THEME_VALUES.includes(theme as (typeof THEME_VALUES)[number]) ? theme : null } };
+    } catch (error) {
+      return fail(error);
+    }
+  });
+
+export const setMyTheme = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator((input: unknown) => input)
+  .handler(async ({ data, context }) => {
+    const theme = str(bag(data).theme);
+    if (!THEME_VALUES.includes(theme as (typeof THEME_VALUES)[number])) return { ok: false as const, error: "Choose a theme" };
+    try {
+      const { getSql } = await import("@/lib/db");
+      await (await getSql()).query(
+        `insert into user_preferences (user_id, theme) values ($1, $2)
+         on conflict (user_id) do update set theme = excluded.theme, updated_at = now()`,
+        [context.userId, theme],
+      );
+      return { ok: true as const, data: { theme } };
+    } catch (error) {
+      return fail(error);
+    }
+  });
+

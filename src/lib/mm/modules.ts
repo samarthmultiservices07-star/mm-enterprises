@@ -43,7 +43,6 @@ export function allModules(): ModuleId[] {
 
 export function moduleForPath(pathname: string): ModuleId | "owner" | null {
   if (pathname.startsWith("/app/team")) return "owner";
-  if (pathname.startsWith("/app/settings")) return "owner";
   if (pathname.startsWith("/app/transactions")) return "transactions";
   if (pathname.startsWith("/app/customers")) return "customers";
   if (pathname.startsWith("/app/accounts")) return "accounts";
