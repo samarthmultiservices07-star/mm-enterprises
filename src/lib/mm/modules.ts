@@ -2,9 +2,11 @@ export const GRANTABLE_MODULES = [
   { id: "desk", label: "Desk", href: "/app" },
   { id: "transactions", label: "Transactions", href: "/app/transactions" },
   { id: "customers", label: "Customers", href: "/app/customers" },
-  { id: "accounts", label: "Accounts", href: "/app/accounts" },
-  { id: "dues", label: "Money due", href: "/app/dues" },
-  { id: "expenses", label: "Expenses", href: "/app/expenses" },
+  { id: "accounts", label: "Bank and cash", href: "/app/accounts" },
+  { id: "cards", label: "Credit cards", href: "/app/cards" },
+  { id: "commission", label: "Commission", href: "/app/commission" },
+  { id: "dues", label: "Udhaari", href: "/app/dues" },
+  { id: "expenses", label: "Income and expenses", href: "/app/expenses" },
   { id: "reports", label: "Reports", href: "/app/reports" },
   { id: "closing", label: "Day close", href: "/app/closing" },
   { id: "audit", label: "Audit", href: "/app/audit" },
@@ -46,6 +48,8 @@ export function moduleForPath(pathname: string): ModuleId | "owner" | null {
   if (pathname.startsWith("/app/transactions")) return "transactions";
   if (pathname.startsWith("/app/customers")) return "customers";
   if (pathname.startsWith("/app/accounts")) return "accounts";
+  if (pathname.startsWith("/app/cards")) return "cards";
+  if (pathname.startsWith("/app/commission")) return "commission";
   if (pathname.startsWith("/app/dues")) return "dues";
   if (pathname.startsWith("/app/expenses")) return "expenses";
   if (pathname.startsWith("/app/reports")) return "reports";

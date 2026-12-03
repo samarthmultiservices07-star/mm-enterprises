@@ -5,6 +5,7 @@ import { useBooksQuery } from "@/components/books";
 import { Button, Card, Field, Notice, TextInput } from "@/components/kit";
 import { deactivateEmployee, inviteEmployee, listEmployees, updateEmployeeModules } from "@/lib/mm/api";
 import { GRANTABLE_MODULES, type ModuleId } from "@/lib/mm/modules";
+import { STAFF_PRESETS } from "@/lib/mm/services";
 
 export const Route = createFileRoute("/app/team")({ component: TeamPage });
 
@@ -20,8 +21,13 @@ function TeamPage() {
   if (!owner) return <p className="text-sm">Team management is for the owner.</p>;
   return (
     <div className="space-y-5">
-      <h1 className="text-[25px] font-semibold tracking-tight">Team</h1>
-      <p className="max-w-xl text-sm text-muted">Tick the modules this person can open. Team and settings stay with you. Hand them the code. They sign up with that email and password, then enter the code. Nothing is emailed.</p>
+      <h1 className="text-[25px] font-semibold tracking-tight">Staff</h1>
+      <p className="max-w-xl text-sm text-muted">Pick a role, then adjust the modules. Only you can change access. Deactivating a person closes their login and keeps their history.</p>
+      <div className="flex flex-wrap gap-2">
+        {STAFF_PRESETS.map((preset) => (
+          <button key={preset.id} type="button" className="rounded-full border border-line px-3 py-1 text-xs" onClick={() => setPicked(preset.modules)}>{preset.label}</button>
+        ))}
+      </div>
       <Card>
         <form className="space-y-4" onSubmit={async (event) => {
           event.preventDefault();

@@ -1,6 +1,6 @@
 import { Link, useRouterState } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { Activity, ArrowDownLeft, ArrowLeftRight, ArrowUpRight, CalendarCheck, ChartNoAxesColumn, Landmark, LayoutDashboard, Leaf, Menu, Moon, Receipt, Settings, ShieldCheck, Sun, UserRound, Users, Wallet, X } from "lucide-react";
+import { ArrowLeftRight, BadgePercent, CalendarCheck, ChartNoAxesColumn, CreditCard, Landmark, LayoutDashboard, Leaf, Menu, Moon, Receipt, Settings, ShieldCheck, Sun, UserRound, Users, Wallet, X } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Button, Card, Field, Notice, TextInput } from "@/components/kit";
 import { useTheme } from "@/components/theme";
@@ -23,72 +23,84 @@ export function newKey() {
 }
 
 type NavItem = {
-  href: "/app" | "/app/transactions" | "/app/customers" | "/app/dues" | "/app/accounts" | "/app/expenses" | "/app/reports" | "/app/team" | "/app/closing" | "/app/audit" | "/app/settings";
+  href: "/app" | "/app/transactions" | "/app/customers" | "/app/dues" | "/app/accounts" | "/app/cards" | "/app/commission" | "/app/expenses" | "/app/reports" | "/app/team" | "/app/closing" | "/app/audit" | "/app/settings";
   label: string;
   icon: typeof LayoutDashboard;
   module?: ModuleId | "owner" | "settings";
-  type?: "all" | "transfer" | "withdrawal";
 };
 
-const NAV: NavItem[] = [
-  { href: "/app", label: "Dashboard", icon: LayoutDashboard, module: "desk" },
-  { href: "/app/transactions", label: "Transactions", icon: ArrowLeftRight, module: "transactions", type: "all" },
-  { href: "/app/transactions", label: "Payment Transfer", icon: ArrowDownLeft, module: "transactions", type: "transfer" },
-  { href: "/app/transactions", label: "Withdrawals", icon: ArrowUpRight, module: "transactions", type: "withdrawal" },
-  { href: "/app/customers", label: "Customers", icon: Users, module: "customers" },
-  { href: "/app/dues", label: "Money Due", icon: Wallet, module: "dues" },
-  { href: "/app/accounts", label: "Fund Transfers", icon: Activity, module: "accounts" },
-  { href: "/app/accounts", label: "Accounts", icon: Landmark, module: "accounts" },
-  { href: "/app/expenses", label: "Expenses", icon: Receipt, module: "expenses" },
-  { href: "/app/reports", label: "Reports", icon: ChartNoAxesColumn, module: "reports" },
-  { href: "/app/team", label: "Employees", icon: UserRound, module: "owner" },
-  { href: "/app/closing", label: "Daily Closing", icon: CalendarCheck, module: "closing" },
-  { href: "/app/audit", label: "Audit", icon: ShieldCheck, module: "audit" },
-  { href: "/app/settings", label: "Settings", icon: Settings, module: "settings" },
+const GROUPS: { label: string; items: NavItem[] }[] = [
+  {
+    label: "BUSINESS",
+    items: [
+      { href: "/app", label: "Dashboard", icon: LayoutDashboard, module: "desk" },
+      { href: "/app/customers", label: "Customers", icon: Users, module: "customers" },
+      { href: "/app/transactions", label: "Transactions", icon: ArrowLeftRight, module: "transactions" },
+      { href: "/app/dues", label: "Udhaari", icon: Wallet, module: "dues" },
+    ],
+  },
+  {
+    label: "FINANCE",
+    items: [
+      { href: "/app/accounts", label: "Bank & Cash", icon: Landmark, module: "accounts" },
+      { href: "/app/cards", label: "Credit Cards", icon: CreditCard, module: "cards" },
+      { href: "/app/commission", label: "Commission", icon: BadgePercent, module: "commission" },
+    ],
+  },
+  {
+    label: "REPORTS",
+    items: [
+      { href: "/app/expenses", label: "Income & Expenses", icon: Receipt, module: "expenses" },
+      { href: "/app/reports", label: "Reports", icon: ChartNoAxesColumn, module: "reports" },
+      { href: "/app/closing", label: "Daily Closing", icon: CalendarCheck, module: "closing" },
+      { href: "/app/audit", label: "Audit", icon: ShieldCheck, module: "audit" },
+    ],
+  },
+  {
+    label: "ADMIN",
+    items: [
+      { href: "/app/team", label: "Staff", icon: UserRound, module: "owner" },
+      { href: "/app/settings", label: "Settings", icon: Settings, module: "settings" },
+    ],
+  },
 ];
 
-function crumb(pathname: string, type: string) {
-  if (pathname.startsWith("/app/transactions")) {
-    if (type === "withdrawal") return "Withdrawals";
-    if (type === "transfer") return "Payment Transfer";
-    return "Transactions";
-  }
-  return NAV.find((item) => item.href !== "/app/transactions" && (item.href === "/app" ? pathname === "/app" || pathname === "/app/" : pathname.startsWith(item.href)))?.label ?? "MM Enterprises";
+const NAV = GROUPS.flatMap((group) => group.items);
+
+function crumb(pathname: string) {
+  return NAV.find((item) => (item.href === "/app" ? pathname === "/app" || pathname === "/app/" : pathname.startsWith(item.href)))?.label ?? "MM Enterprises";
 }
 
 export function Shell({ role, modules, name, children }: { role: "OWNER" | "EMPLOYEE"; modules: ModuleId[]; name: string; children: ReactNode }) {
   const pathname = useRouterState({ select: (state) => state.location.pathname });
-  const searchType = useRouterState({ select: (state) => String((state.location.search as { type?: string }).type ?? "all") });
   const [open, setOpen] = useState(false);
   const { theme, choose } = useTheme();
   const cycle = () => choose(theme === "light" ? "dark" : theme === "dark" ? "dark-green" : "light");
   const ThemeIcon = theme === "light" ? Sun : theme === "dark" ? Moon : Leaf;
-  const visible = NAV.filter((item) => {
+  const allowed = (item: NavItem) => {
     if (item.module === "owner") return role === "OWNER";
     if (item.module === "settings" || !item.module) return true;
     return role === "OWNER" || modules.includes(item.module);
-  });
+  };
   const links = (
     <nav>
-      <p className="px-2 pb-1 pt-3 text-[10px] font-bold tracking-[0.14em] text-muted">WORKSPACE</p>
-      {visible.map((item) => {
-        const active = item.href === "/app"
-          ? pathname === "/app" || pathname === "/app/"
-          : item.href === "/app/transactions"
-            ? pathname.startsWith("/app/transactions") && (item.type === "all" ? searchType !== "transfer" && searchType !== "withdrawal" : searchType === item.type)
-            : item.label !== "Fund Transfers" && pathname.startsWith(item.href);
-        const Icon = item.icon;
+      {GROUPS.map((group) => {
+        const items = group.items.filter(allowed);
+        if (items.length === 0) return null;
         return (
-          <Link
-            key={item.label}
-            to={item.href}
-            search={item.href === "/app/transactions" ? { type: item.type ?? "all" } : undefined}
-            onClick={() => setOpen(false)}
-            className={`mt-0.5 flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2.5 text-left text-sm ${active ? "bg-pine font-semibold text-on-primary" : "text-muted hover:bg-paper-2 hover:text-ink"}`}
-          >
-            <Icon size={18} />
-            <span>{item.label}</span>
-          </Link>
+          <div key={group.label}>
+            <p className="px-2 pb-1 pt-3 text-[10px] font-bold tracking-[0.14em] text-muted">{group.label}</p>
+            {items.map((item) => {
+              const active = item.href === "/app" ? pathname === "/app" || pathname === "/app/" : pathname.startsWith(item.href);
+              const Icon = item.icon;
+              return (
+                <Link key={item.href} to={item.href} search={item.href === "/app/transactions" ? { type: "all" } : item.href === "/app/customers" ? { view: "all" } : undefined} onClick={() => setOpen(false)} className={`mt-0.5 flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2.5 text-left text-sm ${active ? "bg-pine font-semibold text-on-primary" : "text-muted hover:bg-paper-2 hover:text-ink"}`}>
+                  <Icon size={18} />
+                  <span>{item.label}</span>
+                </Link>
+              );
+            })}
+          </div>
         );
       })}
     </nav>
@@ -121,7 +133,7 @@ export function Shell({ role, modules, name, children }: { role: "OWNER" | "EMPL
         <header className="sticky top-0 z-10 flex h-16 items-center justify-between border-b border-line bg-card px-4 md:px-6">
           <div className="flex items-center gap-2">
             <button type="button" className="grid h-10 w-10 place-items-center rounded-lg border border-line md:hidden" onClick={() => setOpen(true)} aria-label="Open menu"><Menu className="h-4 w-4" /></button>
-            <p className="text-sm font-semibold">{crumb(pathname, searchType)}</p>
+            <p className="text-sm font-semibold">{crumb(pathname)}</p>
           </div>
           <button type="button" className="inline-flex items-center gap-2 rounded-lg border border-line bg-card px-2.5 py-2 text-sm" onClick={cycle} title="Theme">
             <ThemeIcon size={18} />

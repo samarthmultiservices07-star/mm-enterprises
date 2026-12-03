@@ -15,6 +15,9 @@ import {
   dueCreateLines,
   dueSettleLines,
   expenseLines,
+  cardPaymentLines,
+  cardUsageLines,
+  otherIncomeLines,
   nextCommissionStatus,
   nextStatus,
   openingLines,
@@ -27,6 +30,7 @@ import {
 } from "./journals";
 import { formatPaise, formatRate, normalizeMobile, parseMoney, parsePositiveMoney, parseRate } from "./money";
 import { allModules, parseModules, serializeModules, type ModuleId } from "./modules";
+import { isServiceType, SERVICE_TYPES, type ServiceType, INCOME_CATEGORIES } from "./services";
 import { decryptSecret, encryptSecret, last4, maskLast4 } from "./secret";
 
 export type Actor = {
@@ -50,11 +54,14 @@ const SYSTEM: [string, string, string, string][] = [
   ["1000", "Cash in drawer", "ASSET", "CASH"],
   ["1100", "UPI", "ASSET", "UPI"],
   ["1200", "Customer receivables", "ASSET", "RECEIVABLE"],
+  ["1250", "Card usage clearing", "ASSET", "CARDCLR"],
   ["2000", "Customer funds payable", "LIABILITY", "FUNDS"],
   ["2100", "Business payables", "LIABILITY", "PAYABLE"],
   ["2200", "Customer deposits", "LIABILITY", "DEPOSITS"],
+  ["2300", "Credit card payable", "LIABILITY", "CARD"],
   ["3000", "Opening balance equity", "EQUITY", "EQUITY"],
   ["4000", "Commission income", "INCOME", "COMMISSION"],
+  ["4100", "Other income", "INCOME", "OTHER"],
   ["5000", "Operating expenses", "EXPENSE", "EXPENSE"],
   ["5100", "Employee salary", "EXPENSE", "SALARY"],
 ];
@@ -169,7 +176,7 @@ async function accountId(sql: Sql, businessId: string, code: string): Promise<st
 async function systemIds(sql: Sql, businessId: string): Promise<Record<string, string>> {
   const list = await rows<{ id: string; code: string }>(
     sql,
-    `select id, code from ledger_accounts where business_id = $1 and code in ('1000','1100','1200','2000','2100','2200','3000','4000','5000','5100')`,
+    `select id, code from ledger_accounts where business_id = $1 and code in ('1000','1100','1200','1250','2000','2100','2200','2300','3000','4000','4100','5000','5100')`,
     [businessId],
   );
   const map: Record<string, string> = {};
@@ -183,6 +190,9 @@ async function systemIds(sql: Sql, businessId: string): Promise<Record<string, s
     SALARY: map["5100"],
     PAYABLE: map["2100"],
     DEPOSITS: map["2200"],
+    CARD: map["2300"],
+    CARDCLR: map["1250"],
+    OTHER: map["4100"],
     CASH: map["1000"],
     UPI: map["1100"],
   };
@@ -507,6 +517,12 @@ export async function createBusiness(
       [account, businessId, code, accountName, category, subtype],
     );
   }
+  for (const service of SERVICE_TYPES) {
+    await sql.query(
+      `insert into service_settings (business_id, service_type, enabled, calc, rate, fixed_amount) values ($1,$2,true,'PERCENT',$3,0)`,
+      [businessId, service.id, formatRate(rate)],
+    );
+  }
   const actor = { userId, businessId };
   const today = assertIsoDate(input.openingCash || input.openingUpi ? undefinedDate() : undefinedDate());
   const cash = input.openingCash?.trim() ? parsePositiveMoney(input.openingCash) : 0n;
@@ -580,10 +596,15 @@ export async function sessionView(sql: Sql, userId: string) {
     upi_name: string | null;
     upi_vpa: string | null;
     upi_active: boolean;
+    gst: string | null;
+    owner_name: string | null;
+    default_credit_limit: string;
+    default_due_days: number;
   }>(
     sql,
     `select id, name, phone, email, address, default_commission_rate::text, commission_recognition,
-            allow_overdraft, upi_name, upi_vpa, upi_active
+            allow_overdraft, upi_name, upi_vpa, upi_active, gst, owner_name,
+            default_credit_limit::text, default_due_days
      from businesses where id = $1`,
     [actor.businessId],
   );
@@ -606,6 +627,10 @@ export async function sessionView(sql: Sql, userId: string) {
           upiName: biz.upi_name,
           upiVpa: biz.upi_vpa,
           upiActive: biz.upi_active,
+          gst: biz.gst,
+          ownerName: biz.owner_name,
+          defaultCreditLimit: String(biz.default_credit_limit),
+          defaultDueDays: Number(biz.default_due_days),
         }
       : null,
   };
@@ -625,6 +650,10 @@ export async function updateSettings(
     upiName?: string;
     upiVpa?: string;
     upiActive?: boolean;
+    gst?: string;
+    ownerName?: string;
+    defaultCreditLimit?: string;
+    defaultDueDays?: string;
   },
 ) {
   assertOwner(actor);
@@ -633,6 +662,10 @@ export async function updateSettings(
   if (input.recognition && input.recognition !== "ON_SERVICE" && input.recognition !== "ON_COLLECTION") {
     throw new BooksError("Choose a commission recognition policy");
   }
+  const creditLimit = input.defaultCreditLimit?.trim() ? parseMoney(input.defaultCreditLimit) : null;
+  if (creditLimit != null && creditLimit < 0n) throw new BooksError("Credit limit cannot be negative");
+  const dueDays = input.defaultDueDays?.trim() ? Number(input.defaultDueDays) : null;
+  if (dueDays != null && (!Number.isInteger(dueDays) || dueDays < 1 || dueDays > 365)) throw new BooksError("Due period must be between 1 and 365 days");
   await sql.query(
     `update businesses set
       name = coalesce($2, name),
@@ -645,6 +678,10 @@ export async function updateSettings(
       upi_name = $9,
       upi_vpa = $10,
       upi_active = coalesce($11, upi_active),
+      gst = $12,
+      owner_name = $13,
+      default_credit_limit = coalesce($14, default_credit_limit),
+      default_due_days = coalesce($15, default_due_days),
       updated_at = now()
      where id = $1`,
     [
@@ -659,6 +696,10 @@ export async function updateSettings(
       clip(input.upiName, 80, "UPI name") || null,
       clip(input.upiVpa, 80, "UPI ID") || null,
       input.upiActive ?? null,
+      clip(input.gst, 20, "GST") || null,
+      clip(input.ownerName, 120, "Owner") || null,
+      creditLimit != null ? formatPaise(creditLimit) : null,
+      dueDays,
     ],
   );
   if (rate != null) {
@@ -1029,34 +1070,48 @@ async function findOrCreateCustomer(
 export async function saveCustomer(
   sql: Sql,
   actor: Actor,
-  input: { id?: string; name: string; mobile: string; email?: string; address?: string; notes?: string },
+  input: { id?: string; name: string; mobile: string; email?: string; address?: string; notes?: string; kind?: string; creditLimit?: string; dueDays?: string },
 ) {
   assertModule(actor, "customers");
   const mobile = normalizeMobile(input.mobile);
   const name = clip(input.name, 120, "Name");
   if (name.length < 2) throw new BooksError("Enter the customer name");
+  const kind = input.kind === "BUSINESS" || input.kind === "CREDIT" ? input.kind : "REGULAR";
+  const biz = await first<{ default_credit_limit: string; default_due_days: number }>(
+    sql,
+    `select default_credit_limit::text, default_due_days from businesses where id = $1`,
+    [actor.businessId],
+  );
+  const limit = input.creditLimit?.trim()
+    ? parseMoney(input.creditLimit)
+    : kind === "CREDIT"
+      ? paise(biz?.default_credit_limit ?? "50000")
+      : 0n;
+  if (limit < 0n) throw new BooksError("Credit limit cannot be negative");
+  const dueDays = input.dueDays?.trim() ? Number(input.dueDays) : Number(biz?.default_due_days ?? 30);
+  if (!Number.isInteger(dueDays) || dueDays < 1 || dueDays > 365) throw new BooksError("Due period must be between 1 and 365 days");
   if (input.id) {
     const owned = await first<{ id: string }>(sql, `select id from customers where id = $1 and business_id = $2`, [input.id, actor.businessId]);
     if (!owned) throw new BooksError("Customer not found");
     await sql.query(
-      `update customers set name=$3, mobile=$4, email=$5, address=$6, notes=$7, updated_at=now()
+      `update customers set name=$3, mobile=$4, email=$5, address=$6, notes=$7, kind=$8, credit_limit=$9, due_days=$10, updated_at=now()
        where id=$1 and business_id=$2`,
-      [input.id, actor.businessId, name, mobile, clip(input.email, 160, "Email") || null, clip(input.address, 300, "Address") || null, clip(input.notes, 500, "Notes") || null],
+      [input.id, actor.businessId, name, mobile, clip(input.email, 160, "Email") || null, clip(input.address, 300, "Address") || null, clip(input.notes, 500, "Notes") || null, kind, formatPaise(limit), dueDays],
     );
-    await audit(sql, actor, "customer.update", "customer", input.id);
+    await audit(sql, actor, "customer.update", "customer", input.id, { kind });
     return { id: input.id };
   }
   const customerId = nid();
   await sql.query(
-    `insert into customers (id, business_id, name, mobile, email, address, notes, created_by)
-     values ($1,$2,$3,$4,$5,$6,$7,$8)`,
-    [customerId, actor.businessId, name, mobile, clip(input.email, 160, "Email") || null, clip(input.address, 300, "Address") || null, clip(input.notes, 500, "Notes") || null, actor.userId],
+    `insert into customers (id, business_id, name, mobile, email, address, notes, created_by, kind, credit_limit, due_days)
+     values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
+    [customerId, actor.businessId, name, mobile, clip(input.email, 160, "Email") || null, clip(input.address, 300, "Address") || null, clip(input.notes, 500, "Notes") || null, actor.userId, kind, formatPaise(limit), dueDays],
   );
-  await audit(sql, actor, "customer.create", "customer", customerId);
+  await audit(sql, actor, "customer.create", "customer", customerId, { kind });
   return { id: customerId };
 }
 
-export async function listCustomers(sql: Sql, actor: Actor, search?: string) {
+export async function listCustomers(sql: Sql, actor: Actor, search?: string, view?: string) {
   assertModule(actor, "customers");
   const params: unknown[] = [actor.businessId];
   let where = "c.business_id = $1";
@@ -1064,16 +1119,54 @@ export async function listCustomers(sql: Sql, actor: Actor, search?: string) {
     params.push(`%${search.trim().replace(/[\\%_]/g, "\\$&")}%`);
     where += ` and (c.name ilike $${params.length} escape '\\' or c.mobile ilike $${params.length} escape '\\')`;
   }
+  if (view === "regular" || view === "business" || view === "credit") {
+    params.push(view.toUpperCase());
+    where += ` and c.kind = $${params.length}`;
+  }
   const list = await rows<{
     id: string;
     name: string;
     mobile: string;
     email: string | null;
-    address: string | null;
-    notes: string | null;
-    created_at: string;
-  }>(sql, `select id, name, mobile, email, address, notes, created_at from customers c where ${where} order by name asc limit 200`, params);
-  return list.map((row) => ({ ...row, created_at: stamp(row.created_at) }));
+    kind: string;
+    credit_limit: string;
+    due_days: number;
+    outstanding: string;
+    txns: number;
+    volume: string;
+  }>(
+    sql,
+    `select c.id, c.name, c.mobile, c.email, c.kind, c.credit_limit::text, c.due_days,
+        coalesce(sum(case when d.due_type = 'RECEIVABLE' and d.status in ('OPEN','PARTIAL') then d.outstanding_amount else 0 end),0)::text as outstanding,
+        count(distinct t.id) filter (where t.status not in ('FAILED','REVERSED'))::int as txns,
+        coalesce(sum(case when t.status not in ('FAILED','REVERSED') then t.principal_amount else 0 end),0)::text as volume
+     from customers c
+     left join money_dues d on d.customer_id = c.id and d.business_id = c.business_id
+     left join txns t on t.customer_id = c.id and t.business_id = c.business_id
+     where ${where}
+     group by c.id
+     order by c.name asc
+     limit 300`,
+    params,
+  );
+  const rowsOut = list.map((row) => {
+    const outstanding = paise(row.outstanding);
+    const limit = paise(row.credit_limit);
+    return {
+      id: row.id,
+      name: row.name,
+      mobile: row.mobile,
+      email: row.email,
+      kind: row.kind,
+      creditLimit: formatPaise(limit),
+      creditAvailable: formatPaise(limit > outstanding ? limit - outstanding : 0n),
+      dueDays: Number(row.due_days),
+      outstanding: formatPaise(outstanding),
+      txns: Number(row.txns ?? 0),
+      volume: formatPaise(paise(row.volume)),
+    };
+  });
+  return view === "outstanding" ? rowsOut.filter((row) => paise(row.outstanding) > 0n) : rowsOut;
 }
 
 export async function customerProfile(sql: Sql, actor: Actor, customerId: string) {
@@ -1227,7 +1320,7 @@ export async function createTransaction(
   sql: Sql,
   actor: Actor,
   input: {
-    serviceType: "PAYMENT_TRANSFER" | "PAYMENT_WITHDRAWAL";
+    serviceType: ServiceType;
     workflowType: "CUSTOMER_FIRST" | "BUSINESS_FIRST";
     customerName: string;
     customerMobile: string;
@@ -1253,8 +1346,27 @@ export async function createTransaction(
   const seen = await replay(sql, actor.businessId, key);
   if (seen) return { id: seen, replayed: true };
   const principal = parsePositiveMoney(input.principal);
-  const rate = parseRate(input.commissionRate?.trim() ? input.commissionRate : String(biz.default_commission_rate));
-  const priced = priceTransaction(principal, rate);
+  if (!isServiceType(input.serviceType)) throw new BooksError("Choose a service");
+  const setting = await first<{ enabled: boolean; calc: string; rate: string; fixed_amount: string }>(
+    sql,
+    `select enabled, calc, rate::text, fixed_amount::text from service_settings where business_id = $1 and service_type = $2`,
+    [actor.businessId, input.serviceType],
+  );
+  if (setting && setting.enabled === false) throw new BooksError("This service is turned off. Old entries stay on the ledger.");
+  let rate: bigint;
+  let commission: bigint;
+  if (input.commissionRate?.trim()) {
+    rate = parseRate(input.commissionRate);
+    commission = priceTransaction(principal, rate).commission;
+  } else if (setting?.calc === "FIXED") {
+    rate = 0n;
+    commission = paise(setting.fixed_amount);
+    if (commission < 0n) throw new BooksError("Fixed commission cannot be negative");
+  } else {
+    rate = parseRate(setting?.rate ?? String(biz.default_commission_rate));
+    commission = priceTransaction(principal, rate).commission;
+  }
+  const total = principal + commission;
   const customerId = await findOrCreateCustomer(sql, actor, {
     name: input.customerName,
     mobile: input.customerMobile,
@@ -1281,8 +1393,8 @@ export async function createTransaction(
       input.workflowType,
       formatPaise(principal),
       formatRate(rate),
-      formatPaise(priced.commission),
-      formatPaise(priced.total),
+      formatPaise(commission),
+      formatPaise(total),
       assertIsoDate(input.date),
       clip(input.narration, 400, "Narration") || null,
       clip(input.reference, 80, "Reference") || null,
@@ -1306,9 +1418,9 @@ export async function createTransaction(
   await audit(sql, actor, "transaction.create", "transaction", txnId, {
     service: input.serviceType,
     principal: formatPaise(principal),
-    commission: formatPaise(priced.commission),
+    commission: formatPaise(commission),
   });
-  return { id: txnId, replayed: false, commission: formatPaise(priced.commission), total: formatPaise(priced.total) };
+  return { id: txnId, replayed: false, commission: formatPaise(commission), total: formatPaise(total) };
 }
 
 export async function postCollection(sql: Sql, actor: Actor, txnId: string, leg: Leg & { idempotencyKey: string }) {
@@ -1557,7 +1669,12 @@ export async function createDue(
     method: string;
     bankAccountId?: string;
     dueDate?: string;
+    date?: string;
     narration?: string;
+    partyKind?: string;
+    contact?: string;
+    collector?: string;
+    override?: boolean;
     idempotencyKey: string;
   },
 ) {
@@ -1583,8 +1700,31 @@ export async function createDue(
   const sys = await systemIds(sql, actor.businessId);
   const ids = { ...sys, ASSET: asset.accountId };
   const dueId = nid();
-  const date = undefinedDate();
+  const date = input.date ? assertIsoDate(input.date) : undefinedDate();
   const narration = clip(input.narration, 300, "Narration") || input.kind;
+  let customerId: string | null = null;
+  if (input.mobile?.trim()) {
+    customerId = await findOrCreateCustomer(sql, actor, { name: input.personName, mobile: input.mobile });
+    if (input.kind === "RECEIVABLE") {
+      const customer = await first<{ kind: string; credit_limit: string }>(
+        sql,
+        `select kind, credit_limit::text from customers where id = $1 and business_id = $2`,
+        [customerId, actor.businessId],
+      );
+      if (customer?.kind === "CREDIT") {
+        const open = paise((await first<{ bal: string }>(
+          sql,
+          `select coalesce(sum(outstanding_amount),0)::text as bal from money_dues
+           where business_id = $1 and customer_id = $2 and due_type = 'RECEIVABLE' and status in ('OPEN','PARTIAL')`,
+          [actor.businessId, customerId],
+        ))?.bal);
+        const limit = paise(customer.credit_limit);
+        if (open + amount > limit && !(input.override && actor.role === "OWNER")) {
+          throw new BooksError("This is above the customer's credit limit. Only the owner can override it.");
+        }
+      }
+    }
+  }
   const lines = dueCreateLines(input.kind, amount);
   const groupId = await postJournal(sql, {
     businessId: actor.businessId,
@@ -1594,14 +1734,11 @@ export async function createDue(
     createdBy: actor.userId,
     lines: mapPostings(lines, ids),
   });
-  let customerId: string | null = null;
-  if (input.mobile?.trim()) {
-    customerId = await findOrCreateCustomer(sql, actor, { name: input.personName, mobile: input.mobile });
-  }
   await sql.query(
     `insert into money_dues (
-      id, business_id, customer_id, person_name, mobile, due_type, original_amount, outstanding_amount, due_date, narration, status, created_by
-    ) values ($1,$2,$3,$4,$5,$6,$7,$7,$8,$9,'OPEN',$10)`,
+      id, business_id, customer_id, person_name, mobile, due_type, original_amount, outstanding_amount, due_date, narration, status, created_by,
+      party_kind, contact_name, collector_name
+    ) values ($1,$2,$3,$4,$5,$6,$7,$7,$8,$9,'OPEN',$10,$11,$12,$13)`,
     [
       dueId,
       actor.businessId,
@@ -1613,6 +1750,9 @@ export async function createDue(
       input.dueDate ? assertIsoDate(input.dueDate) : null,
       narration,
       actor.userId,
+      input.partyKind === "BUSINESS" ? "BUSINESS" : "INDIVIDUAL",
+      clip(input.contact, 120, "Contact") || null,
+      clip(input.collector, 120, "Collector") || null,
     ],
   );
   await insertPayment(sql, {
@@ -1721,8 +1861,11 @@ export async function listDues(sql: Sql, actor: Actor, kind?: string) {
     due_date: string | null;
     narration: string | null;
     status: string;
+    party_kind: string;
+    contact_name: string | null;
+    collector_name: string | null;
     created_at: string;
-  }>(sql, `select id, person_name, mobile, due_type, original_amount::text, outstanding_amount::text, due_date, narration, status, created_at from money_dues where ${where} order by created_at desc limit 200`, params);
+  }>(sql, `select id, person_name, mobile, due_type, original_amount::text, outstanding_amount::text, due_date, narration, status, party_kind, contact_name, collector_name, created_at from money_dues where ${where} order by created_at desc limit 200`, params);
   return list.map((row) => ({
     id: row.id,
     personName: row.person_name,
@@ -1733,6 +1876,9 @@ export async function listDues(sql: Sql, actor: Actor, kind?: string) {
     dueDate: row.due_date ? dateOf(row.due_date) : null,
     narration: row.narration,
     status: row.status,
+    partyKind: row.party_kind,
+    contact: row.contact_name,
+    collector: row.collector_name,
     createdAt: stamp(row.created_at),
   }));
 }
@@ -2388,6 +2534,417 @@ export async function listAudit(sql: Sql, actor: Actor) {
     at: stamp(row.created_at),
     actor: row.name,
   }));
+}
+
+export async function listServices(sql: Sql, actor: Actor) {
+  assertModule(actor, "commission");
+  const list = await rows<{ service_type: string; enabled: boolean; calc: string; rate: string; fixed_amount: string; earned: string; pending: string; entries: number }>(
+    sql,
+    `select s.service_type, s.enabled, s.calc, s.rate::text, s.fixed_amount::text,
+        coalesce(sum(case when t.status not in ('FAILED','REVERSED') then t.commission_recognized else 0 end),0)::text as earned,
+        coalesce(sum(case when t.status not in ('FAILED','REVERSED') then t.commission_amount - t.commission_recognized else 0 end),0)::text as pending,
+        count(t.id) filter (where t.status not in ('FAILED','REVERSED'))::int as entries
+     from service_settings s
+     left join txns t on t.business_id = s.business_id and t.service_type = s.service_type
+     where s.business_id = $1
+     group by s.service_type, s.enabled, s.calc, s.rate, s.fixed_amount
+     order by s.service_type`,
+    [actor.businessId],
+  );
+  return list.map((row) => ({
+    serviceType: row.service_type,
+    enabled: row.enabled,
+    calc: row.calc,
+    rate: String(row.rate),
+    fixed: String(row.fixed_amount),
+    earned: String(row.earned),
+    pending: String(row.pending),
+    entries: Number(row.entries ?? 0),
+  }));
+}
+
+export async function saveService(
+  sql: Sql,
+  actor: Actor,
+  input: { serviceType: string; enabled: boolean; calc: string; rate: string; fixed: string },
+) {
+  assertOwner(actor);
+  if (!isServiceType(input.serviceType)) throw new BooksError("Choose a service");
+  const calc = input.calc === "FIXED" ? "FIXED" : "PERCENT";
+  const rate = parseRate(input.rate || "0");
+  const fixed = parseMoney(input.fixed || "0");
+  if (fixed < 0n) throw new BooksError("Fixed commission cannot be negative");
+  await sql.query(
+    `insert into service_settings (business_id, service_type, enabled, calc, rate, fixed_amount)
+     values ($1,$2,$3,$4,$5,$6)
+     on conflict (business_id, service_type) do update set enabled = $3, calc = $4, rate = $5, fixed_amount = $6`,
+    [actor.businessId, input.serviceType, input.enabled, calc, formatRate(rate), formatPaise(fixed)],
+  );
+  await audit(sql, actor, "commission.rule", "service", input.serviceType, { calc, rate: formatRate(rate), fixed: formatPaise(fixed), enabled: input.enabled });
+  return { ok: true };
+}
+
+export async function listCards(sql: Sql, actor: Actor) {
+  assertModule(actor, "cards");
+  const list = await rows<{
+    id: string;
+    owner_name: string;
+    owner_mobile: string | null;
+    bank_name: string;
+    last4: string;
+    credit_limit: string;
+    billing_day: number;
+    due_day: number;
+    is_active: boolean;
+    used: string;
+  }>(
+    sql,
+    `select c.id, c.owner_name, c.owner_mobile, c.bank_name, c.last4, c.credit_limit::text, c.billing_day, c.due_day, c.is_active,
+        (coalesce(sum(case when e.event_type = 'USAGE' then e.amount else 0 end),0)
+         - coalesce(sum(case when e.event_type = 'BILL_PAYMENT' then e.amount else 0 end),0))::text as used
+     from credit_cards c
+     left join card_events e on e.card_id = c.id
+     where c.business_id = $1
+     group by c.id
+     order by c.owner_name, c.bank_name`,
+    [actor.businessId],
+  );
+  const today = undefinedDate();
+  return list.map((row) => ({
+    id: row.id,
+    ownerName: row.owner_name,
+    ownerMobile: row.owner_mobile,
+    bankName: row.bank_name,
+    last4: row.last4,
+    limit: String(row.credit_limit),
+    used: String(row.used),
+    available: formatPaise(paise(row.credit_limit) - paise(row.used)),
+    billingDay: Number(row.billing_day),
+    dueDay: Number(row.due_day),
+    nextDue: nextMonthDay(today, Number(row.due_day)),
+    active: row.is_active,
+  }));
+}
+
+function nextMonthDay(today: string, day: number): string {
+  const [yearText, monthText, dayText] = today.split("-");
+  let year = Number(yearText);
+  let month = Number(monthText);
+  if (Number(dayText) > day) {
+    month += 1;
+    if (month > 12) {
+      month = 1;
+      year += 1;
+    }
+  }
+  return `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+}
+
+export async function saveCard(
+  sql: Sql,
+  actor: Actor,
+  input: { ownerName: string; ownerMobile?: string; bankName: string; last4: string; limit: string; billingDay: string; dueDay: string },
+) {
+  assertModule(actor, "cards");
+  const billing = Number(input.billingDay);
+  const due = Number(input.dueDay);
+  if (!Number.isInteger(billing) || billing < 1 || billing > 28) throw new BooksError("Billing day must be from 1 to 28");
+  if (!Number.isInteger(due) || due < 1 || due > 28) throw new BooksError("Due day must be from 1 to 28");
+  const last4 = input.last4.replace(/\D/g, "").slice(-4);
+  if (last4.length !== 4) throw new BooksError("Enter the last 4 digits");
+  const limit = parseMoney(input.limit || "0");
+  if (limit < 0n) throw new BooksError("Limit cannot be negative");
+  const id = nid();
+  await sql.query(
+    `insert into credit_cards (id, business_id, owner_name, owner_mobile, bank_name, last4, credit_limit, billing_day, due_day, created_by)
+     values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
+    [id, actor.businessId, clip(input.ownerName, 120, "Owner"), input.ownerMobile ? normalizeMobile(input.ownerMobile) : null, clip(input.bankName, 80, "Bank"), last4, formatPaise(limit), billing, due, actor.userId],
+  );
+  await audit(sql, actor, "card.create", "credit_card", id);
+  return { id };
+}
+
+async function cardUsed(sql: Sql, businessId: string, cardId: string): Promise<bigint> {
+  const row = await first<{ used: string }>(
+    sql,
+    `select (coalesce(sum(case when event_type = 'USAGE' then amount else 0 end),0)
+            - coalesce(sum(case when event_type = 'BILL_PAYMENT' then amount else 0 end),0))::text as used
+     from card_events where business_id = $1 and card_id = $2`,
+    [businessId, cardId],
+  );
+  return paise(row?.used);
+}
+
+export async function useCard(sql: Sql, actor: Actor, input: { cardId: string; amount: string; date: string; narration?: string; idempotencyKey: string }) {
+  assertModule(actor, "cards");
+  const key = idemKey(input.idempotencyKey);
+  await lockBusiness(sql, actor.businessId);
+  const seen = await replay(sql, actor.businessId, key);
+  if (seen) return { id: seen, replayed: true };
+  const card = await first<{ id: string; credit_limit: string; is_active: boolean }>(
+    sql,
+    `select id, credit_limit::text, is_active from credit_cards where id = $1 and business_id = $2 for update`,
+    [input.cardId, actor.businessId],
+  );
+  if (!card || !card.is_active) throw new BooksError("Card not found");
+  const amount = parsePositiveMoney(input.amount);
+  const used = await cardUsed(sql, actor.businessId, card.id);
+  if (used + amount > paise(card.credit_limit)) throw new BooksError("This usage is above the card limit");
+  const sys = await systemIds(sql, actor.businessId);
+  const date = assertIsoDate(input.date);
+  const narration = clip(input.narration, 240, "Narration") || "Credit card usage";
+  const groupId = await postJournal(sql, {
+    businessId: actor.businessId,
+    date,
+    sourceType: "CARD_USAGE",
+    narration,
+    createdBy: actor.userId,
+    lines: mapPostings(cardUsageLines(amount), sys),
+  });
+  const id = nid();
+  await sql.query(
+    `insert into card_events (id, business_id, card_id, event_type, amount, event_date, narration, journal_group_id, recorded_by)
+     values ($1,$2,$3,'USAGE',$4,$5,$6,$7,$8)`,
+    [id, actor.businessId, card.id, formatPaise(amount), date, narration, groupId, actor.userId],
+  );
+  await remember(sql, actor.businessId, key, "card_usage", id);
+  await audit(sql, actor, "card.use", "credit_card", card.id, { amount: formatPaise(amount) });
+  return { id, replayed: false };
+}
+
+export async function payCard(sql: Sql, actor: Actor, input: { cardId: string; amount: string; method: string; bankAccountId?: string; date: string; narration?: string; idempotencyKey: string }) {
+  assertModule(actor, "cards");
+  const key = idemKey(input.idempotencyKey);
+  const biz = await lockBusiness(sql, actor.businessId);
+  const seen = await replay(sql, actor.businessId, key);
+  if (seen) return { id: seen, replayed: true };
+  const card = await first<{ id: string }>(sql, `select id from credit_cards where id = $1 and business_id = $2 for update`, [input.cardId, actor.businessId]);
+  if (!card) throw new BooksError("Card not found");
+  const amount = parsePositiveMoney(input.amount);
+  const used = await cardUsed(sql, actor.businessId, card.id);
+  if (amount > used) throw new BooksError("Payment is more than the card outstanding");
+  const asset = await resolveAsset(sql, actor.businessId, input.method, input.bankAccountId);
+  await assertSpendable(sql, biz, asset.accountId, amount);
+  const sys = await systemIds(sql, actor.businessId);
+  const date = assertIsoDate(input.date);
+  const narration = clip(input.narration, 240, "Narration") || "Credit card bill payment";
+  const groupId = await postJournal(sql, {
+    businessId: actor.businessId,
+    date,
+    sourceType: "CARD_PAYMENT",
+    narration,
+    createdBy: actor.userId,
+    lines: mapPostings(cardPaymentLines(amount), { ...sys, ASSET: asset.accountId }),
+  });
+  const id = nid();
+  await sql.query(
+    `insert into card_events (id, business_id, card_id, event_type, amount, event_date, narration, journal_group_id, recorded_by)
+     values ($1,$2,$3,'BILL_PAYMENT',$4,$5,$6,$7,$8)`,
+    [id, actor.businessId, card.id, formatPaise(amount), date, narration, groupId, actor.userId],
+  );
+  await insertPayment(sql, {
+    businessId: actor.businessId,
+    accountId: asset.accountId,
+    paymentType: "CARD_BILL",
+    method: asset.method,
+    amount,
+    date,
+    narration,
+    groupId,
+    userId: actor.userId,
+  });
+  await remember(sql, actor.businessId, key, "card_payment", id);
+  await audit(sql, actor, "card.pay", "credit_card", card.id, { amount: formatPaise(amount) });
+  return { id, replayed: false };
+}
+
+export async function createIncome(
+  sql: Sql,
+  actor: Actor,
+  input: { category: string; amount: string; method: string; bankAccountId?: string; date: string; narration?: string; idempotencyKey: string },
+) {
+  assertModule(actor, "expenses");
+  const key = idemKey(input.idempotencyKey);
+  await lockBusiness(sql, actor.businessId);
+  const seen = await replay(sql, actor.businessId, key);
+  if (seen) return { id: seen, replayed: true };
+  if (!INCOME_CATEGORIES.includes(input.category as (typeof INCOME_CATEGORIES)[number])) throw new BooksError("Choose an income category");
+  const amount = parsePositiveMoney(input.amount);
+  const asset = await resolveAsset(sql, actor.businessId, input.method, input.bankAccountId);
+  const sys = await systemIds(sql, actor.businessId);
+  const date = assertIsoDate(input.date);
+  const narration = clip(input.narration, 300, "Narration") || input.category;
+  const id = nid();
+  const groupId = await postJournal(sql, {
+    businessId: actor.businessId,
+    date,
+    sourceType: "INCOME",
+    narration,
+    createdBy: actor.userId,
+    lines: mapPostings(otherIncomeLines(amount), { ...sys, ASSET: asset.accountId }),
+  });
+  await sql.query(
+    `insert into other_income (id, business_id, category, amount, account_id, payment_method, income_date, narration, journal_group_id, recorded_by)
+     values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
+    [id, actor.businessId, input.category, formatPaise(amount), asset.accountId, asset.method, date, narration, groupId, actor.userId],
+  );
+  await remember(sql, actor.businessId, key, "income", id);
+  await audit(sql, actor, "income.create", "income", id, { category: input.category, amount: formatPaise(amount) });
+  return { id, replayed: false };
+}
+
+export async function listIncome(sql: Sql, actor: Actor) {
+  assertModule(actor, "expenses");
+  const list = await rows<{ id: string; category: string; amount: string; income_date: string; narration: string | null; payment_method: string }>(
+    sql,
+    `select id, category, amount::text, income_date, narration, payment_method from other_income
+     where business_id = $1 and reversed_at is null order by income_date desc limit 100`,
+    [actor.businessId],
+  );
+  return list.map((row) => ({ ...row, amount: String(row.amount), income_date: dateOf(row.income_date) }));
+}
+
+export async function deskReport(sql: Sql, actor: Actor, kind: string, from: string, to: string) {
+  assertModule(actor, "reports");
+  const start = assertIsoDate(from);
+  const end = assertIsoDate(to);
+  const preparedAt = new Date().toISOString();
+  const base = { preparedBy: actor.name, preparedAt, from: start, to: end };
+  if (kind === "transactions") {
+    const list = await rows<{ id: string; name: string | null; service_type: string; principal_amount: string; commission_amount: string; status: string; reference_number: string | null }>(
+      sql,
+      `select t.id, c.name, t.service_type, t.principal_amount::text, t.commission_amount::text, t.status, t.reference_number
+       from txns t left join customers c on c.id = t.customer_id
+       where t.business_id = $1 and t.transaction_date >= $2 and t.transaction_date <= $3
+       order by t.transaction_date desc limit 300`,
+      [actor.businessId, start, end],
+    );
+    return {
+      ...base,
+      title: "Transaction report",
+      columns: ["Id", "Customer", "Type", "Principal", "Commission", "Status", "UTR"],
+      rows: list.map((row) => [row.id.slice(0, 8), row.name ?? "", row.service_type, String(row.principal_amount), String(row.commission_amount), row.status, row.reference_number ?? ""]),
+    };
+  }
+  if (kind === "customers" || kind === "udhaari") {
+    const list = await rows<{ person_name: string; due_type: string; original_amount: string; outstanding_amount: string; due_date: string | null; status: string }>(
+      sql,
+      `select person_name, due_type, original_amount::text, outstanding_amount::text, due_date, status
+       from money_dues where business_id = $1 ${kind === "customers" ? "and due_type = 'RECEIVABLE'" : ""}
+       order by person_name limit 300`,
+      [actor.businessId],
+    );
+    const today = undefinedDate();
+    return {
+      ...base,
+      title: kind === "customers" ? "Customer outstanding" : "Udhaari report",
+      columns: ["Party", "Direction", "Original", "Pending", "Due", "Overdue", "Status"],
+      rows: list.map((row) => {
+        const due = row.due_date ? dateOf(row.due_date) : "";
+        return [row.person_name, row.due_type, String(row.original_amount), String(row.outstanding_amount), due, due && due < today && row.status !== "SETTLED" ? "Yes" : "", row.status];
+      }),
+    };
+  }
+  if (kind === "cards") {
+    const cards = await rows<{ owner_name: string; bank_name: string; last4: string; credit_limit: string; used: string; due_day: number }>(
+      sql,
+      `select c.owner_name, c.bank_name, c.last4, c.credit_limit::text, c.due_day,
+          (coalesce(sum(case when e.event_type = 'USAGE' then e.amount else 0 end),0)
+           - coalesce(sum(case when e.event_type = 'BILL_PAYMENT' then e.amount else 0 end),0))::text as used
+       from credit_cards c left join card_events e on e.card_id = c.id
+       where c.business_id = $1 group by c.id`,
+      [actor.businessId],
+    );
+    const today = undefinedDate();
+    return {
+      ...base,
+      title: "Credit card outstanding",
+      columns: ["Owner", "Bank", "Last4", "Limit", "Used", "Due"],
+      rows: cards.map((card) => [card.owner_name, card.bank_name, card.last4, String(card.credit_limit), String(card.used), nextMonthDay(today, Number(card.due_day))]),
+    };
+  }
+  if (kind === "bank") {
+    const banks = await rows<{ nickname: string; ledger_account_id: string; account_last4: string }>(
+      sql,
+      `select nickname, ledger_account_id, account_last4 from bank_accounts where business_id = $1`,
+      [actor.businessId],
+    );
+    const rowsOut: string[][] = [];
+    for (const bank of banks) {
+      const closing = await assetBalance(sql, actor.businessId, bank.ledger_account_id, end);
+      rowsOut.push([bank.nickname, bank.account_last4, formatPaise(closing)]);
+    }
+    return { ...base, title: "Bank report", columns: ["Bank", "Last4", "Closing"], rows: rowsOut };
+  }
+  const cashId = await accountId(sql, actor.businessId, "1000");
+  const opening = await assetBalance(sql, actor.businessId, cashId, addDays(start, -1));
+  const movement = await first<{ inn: string; out: string }>(
+    sql,
+    `select coalesce(sum(debit_amount),0)::text as inn, coalesce(sum(credit_amount),0)::text as out
+     from journal_entries where business_id = $1 and account_id = $2 and posting_date >= $3 and posting_date <= $4`,
+    [actor.businessId, cashId, start, end],
+  );
+  const cashIn = paise(movement?.inn);
+  const cashOut = paise(movement?.out);
+  const expected = opening + cashIn - cashOut;
+  if (kind === "cash") {
+    return {
+      ...base,
+      title: "Cash report",
+      columns: ["Item", "Amount"],
+      rows: [
+        ["Opening cash", formatPaise(opening)],
+        ["Cash in", formatPaise(cashIn)],
+        ["Cash out", formatPaise(cashOut)],
+        ["Expected closing", formatPaise(expected)],
+        ["Actual closing", formatPaise(await assetBalance(sql, actor.businessId, cashId, end))],
+      ],
+    };
+  }
+  const income = await first<{ commission: string; other: string; expenses: string }>(
+    sql,
+    `select
+       coalesce(sum(case when a.code = '4000' then j.credit_amount - j.debit_amount else 0 end),0)::text as commission,
+       coalesce(sum(case when a.code = '4100' then j.credit_amount - j.debit_amount else 0 end),0)::text as other,
+       coalesce(sum(case when a.code in ('5000','5100') then j.debit_amount - j.credit_amount else 0 end),0)::text as expenses
+     from journal_entries j join ledger_accounts a on a.id = j.account_id
+     where j.business_id = $1 and j.posting_date >= $2 and j.posting_date <= $3`,
+    [actor.businessId, start, end],
+  );
+  const commission = paise(income?.commission);
+  const other = paise(income?.other);
+  const expenses = paise(income?.expenses);
+  if (kind === "profit") {
+    return {
+      ...base,
+      title: "Profit and commission",
+      columns: ["Item", "Amount"],
+      rows: [
+        ["Commission earned", formatPaise(commission)],
+        ["Other income", formatPaise(other)],
+        ["Expenses", formatPaise(expenses)],
+        ["Net profit", formatPaise(commission + other - expenses)],
+      ],
+    };
+  }
+  const txnCount = await first<{ count: number }>(
+    sql,
+    `select count(*)::int as count from txns where business_id = $1 and transaction_date >= $2 and transaction_date <= $3 and status not in ('FAILED','REVERSED')`,
+    [actor.businessId, start, end],
+  );
+  return {
+    ...base,
+    title: "Daily business report",
+    columns: ["Item", "Amount"],
+    rows: [
+      ["Opening cash", formatPaise(opening)],
+      ["Transactions", String(txnCount?.count ?? 0)],
+      ["Commission", formatPaise(commission)],
+      ["Other income", formatPaise(other)],
+      ["Expenses", formatPaise(expenses)],
+      ["Closing cash", formatPaise(expected)],
+    ],
+  };
 }
 
 export { EXPENSE_CATEGORIES };

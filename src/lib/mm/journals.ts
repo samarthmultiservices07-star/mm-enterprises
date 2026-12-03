@@ -146,6 +146,24 @@ export function expenseLines(amount: bigint, salary: boolean): Posting[] {
   return keep([line(salary ? "SALARY" : "EXPENSE", amount, 0n), line("ASSET", 0n, amount)]);
 }
 
+/** Other income is not commission and not the customer's principal. */
+export function otherIncomeLines(amount: bigint): Posting[] {
+  if (amount <= 0n) throw new Error("Amount must be greater than zero");
+  return keep([line("ASSET", amount, 0n), line("OTHER", 0n, amount)]);
+}
+
+/** Card usage raises a liability. It is not an expense. */
+export function cardUsageLines(amount: bigint): Posting[] {
+  if (amount <= 0n) throw new Error("Amount must be greater than zero");
+  return keep([line("CARDCLR", amount, 0n), line("CARD", 0n, amount)]);
+}
+
+/** Paying the card bill settles the liability. It is not an expense. */
+export function cardPaymentLines(amount: bigint): Posting[] {
+  if (amount <= 0n) throw new Error("Amount must be greater than zero");
+  return keep([line("CARD", amount, 0n), line("ASSET", 0n, amount)]);
+}
+
 export function openingLines(amount: bigint): Posting[] {
   if (amount <= 0n) throw new Error("Amount must be greater than zero");
   return keep([line("ASSET", amount, 0n), line("EQUITY", 0n, amount)]);

@@ -6,10 +6,11 @@ import { newKey, useBooksQuery } from "@/components/books";
 import { Field, Notice, TextInput, format } from "@/components/kit";
 import { SourceFields } from "@/components/source-fields";
 import { createTransaction, listSources, listTransactions } from "@/lib/mm/api";
+import { SERVICE_TYPES, serviceLabel } from "@/lib/mm/services";
 
 export const Route = createFileRoute("/app/transactions/")({
-  validateSearch: (search: Record<string, unknown>): { type: "all" | "transfer" | "withdrawal" } => ({
-    type: search.type === "withdrawal" ? "withdrawal" : search.type === "transfer" ? "transfer" : "all",
+  validateSearch: (search: Record<string, unknown>): { type: "all" | "transfer" | "withdrawal" | "cardcash" | "aeps" | "received" } => ({
+    type: search.type === "withdrawal" || search.type === "cardcash" || search.type === "aeps" || search.type === "received" || search.type === "transfer" ? search.type : "all",
   }),
   component: Page,
 });
@@ -19,7 +20,7 @@ function Page() {
   const books = useBooksQuery();
   const rateDefault = books.data?.ok ? books.data.data.business?.commissionRate ?? "1" : "1";
   const client = useQueryClient();
-  const serviceType = type === "withdrawal" ? "PAYMENT_WITHDRAWAL" : type === "transfer" ? "PAYMENT_TRANSFER" : "";
+  const serviceType = type === "withdrawal" ? "PAYMENT_WITHDRAWAL" : type === "transfer" ? "PAYMENT_TRANSFER" : type === "cardcash" ? "CREDIT_CARD_CASH" : type === "aeps" ? "AEPS_WITHDRAWAL" : type === "received" ? "MONEY_RECEIVED" : "";
   const list = useQuery({ queryKey: ["txns", type], queryFn: () => listTransactions({ data: { serviceType } }) });
   const sources = useQuery({ queryKey: ["sources"], queryFn: () => listSources() });
   const [error, setError] = useState("");
@@ -33,7 +34,7 @@ function Page() {
   const principal = Number(form.principal || 0);
   const rate = Number(form.commissionRate || rateDefault || 0);
   const commission = principal * rate / 100;
-  const title = type === "withdrawal" ? "Withdrawals" : type === "transfer" ? "Payment Transfer" : "Transactions";
+  const title = type === "withdrawal" ? "Withdrawals" : type === "transfer" ? "Money Transfer" : type === "cardcash" ? "Credit Card Cash" : type === "aeps" ? "AEPS Withdrawal" : type === "received" ? "Money Received" : "Transactions";
   const rows = (list.data?.ok ? list.data.data.rows : []).filter((row) => {
     const q = search.trim().toLowerCase();
     if (!q) return true;
@@ -44,9 +45,14 @@ function Page() {
       <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-[25px] font-semibold tracking-tight">{title}</h1>
-          <p className="mt-1 text-xs text-muted">Principal and commission stay separate. The customer total is both.</p>
+          <p className="mt-1 text-xs text-muted">Principal is not income. Commission is. A failed entry does not move cash.</p>
         </div>
         <button type="button" className="inline-flex items-center gap-1.5 rounded-lg bg-pine px-3 py-2 text-sm font-semibold text-on-primary" onClick={() => setOpen(true)}><Plus size={16} /> Create</button>
+      </div>
+      <div className="mb-3 flex flex-wrap gap-2 text-xs">
+        {([["all", "All"], ["transfer", "Money Transfer"], ["cardcash", "Credit Card Cash"], ["aeps", "AEPS"], ["received", "Money Received"], ["withdrawal", "Withdrawal"]] as const).map(([value, label]) => (
+          <Link key={value} to="/app/transactions" search={{ type: value }} className={`rounded-full border px-3 py-1 ${type === value ? "border-pine bg-pine text-on-primary" : "border-line"}`}>{label}</Link>
+        ))}
       </div>
       <section className="rounded-[13px] border border-line bg-card p-4">
         <div className="mb-3 flex items-center gap-2 text-muted">
@@ -65,7 +71,7 @@ function Page() {
                 <tr key={row.id} className="border-t border-line">
                   <td className="px-3 py-3 font-semibold"><Link to="/app/transactions/$id" params={{ id: row.id }}>{row.id.slice(0, 8)}</Link></td>
                   <td>{row.customerName}</td>
-                  <td>{row.serviceType === "PAYMENT_WITHDRAWAL" ? "Withdrawal" : "Transfer"}</td>
+                  <td>{serviceLabel(row.serviceType)}</td>
                   <td>{format(row.principal)}</td>
                   <td>{format(row.commission)}</td>
                   <td><span className="rounded-full border border-line px-2 py-1 text-[10px]">{row.status.replaceAll("_", " ")}</span></td>
@@ -95,7 +101,7 @@ function Page() {
             }
           }}>
             <div className="mb-3 flex items-center justify-between"><h2 className="text-lg font-semibold">{title === "Transactions" ? "New transaction" : title}</h2><button type="button" onClick={() => setOpen(false)} aria-label="Close">×</button></div>
-            <Field label="Service"><select className="min-h-11 w-full rounded-lg border border-line bg-card px-3" value={form.serviceType} onChange={(event) => setForm({ ...form, serviceType: event.target.value })}><option value="PAYMENT_TRANSFER">Payment Transfer</option><option value="PAYMENT_WITHDRAWAL">Withdrawal</option></select></Field>
+            <Field label="Service"><select className="min-h-11 w-full rounded-lg border border-line bg-card px-3" value={form.serviceType} onChange={(event) => setForm({ ...form, serviceType: event.target.value })}>{SERVICE_TYPES.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}</select></Field>
             <Field label="Order"><select className="min-h-11 w-full rounded-lg border border-line bg-card px-3" value={form.workflowType} onChange={(event) => setForm({ ...form, workflowType: event.target.value })}><option value="CUSTOMER_FIRST">Customer first</option><option value="BUSINESS_FIRST">Business first</option></select></Field>
             <Field label="Customer name"><TextInput value={form.customerName} onChange={(event) => setForm({ ...form, customerName: event.target.value })} required /></Field>
             <Field label="Mobile"><TextInput value={form.customerMobile} onChange={(event) => setForm({ ...form, customerMobile: event.target.value })} required /></Field>

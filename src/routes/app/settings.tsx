@@ -15,6 +15,10 @@ function Page() {
   const [phone, setPhone] = useState(business?.phone ?? "");
   const [address, setAddress] = useState(business?.address ?? "");
   const [rate, setRate] = useState(business?.commissionRate ?? "1");
+  const [gst, setGst] = useState(business?.gst ?? "");
+  const [ownerName, setOwnerName] = useState(business?.ownerName ?? "");
+  const [creditLimit, setCreditLimit] = useState(business?.defaultCreditLimit ?? "50000");
+  const [dueDays, setDueDays] = useState(String(business?.defaultDueDays ?? 30));
   const owner = business?.role === "OWNER";
   return (
     <div className="space-y-5">
@@ -27,12 +31,16 @@ function Page() {
       <Card>
         <form className="space-y-3" onSubmit={async (event) => {
           event.preventDefault();
-          const result = await updateSettings({ data: { name, phone, address, commissionRate: rate, recognition: "ON_COLLECTION" } });
+          const result = await updateSettings({ data: { name, phone, address, commissionRate: rate, recognition: "ON_COLLECTION", gst, ownerName, defaultCreditLimit: creditLimit, defaultDueDays: dueDays } });
           if (!result.ok) setError(result.error); else { setError(""); await books.refetch(); }
         }}>
           <Field label="Business name"><TextInput value={name} onChange={(event) => setName(event.target.value)} required /></Field>
           <Field label="Phone"><TextInput value={phone} onChange={(event) => setPhone(event.target.value)} /></Field>
           <Field label="Address"><TextInput value={address} onChange={(event) => setAddress(event.target.value)} /></Field>
+          <Field label="Owner name"><TextInput value={ownerName} onChange={(event) => setOwnerName(event.target.value)} /></Field>
+          <Field label="GST"><TextInput value={gst} onChange={(event) => setGst(event.target.value)} /></Field>
+          <Field label="Default credit limit"><TextInput value={creditLimit} onChange={(event) => setCreditLimit(event.target.value)} /></Field>
+          <Field label="Default due days"><TextInput value={dueDays} onChange={(event) => setDueDays(event.target.value)} /></Field>
           <Field label="Default commission %"><TextInput value={rate} onChange={(event) => setRate(event.target.value)} /></Field>
           <p className="text-xs text-muted">Commission is recognised when the customer pays. It is income, not part of the principal.</p>
           {error ? <Notice>{error}</Notice> : null}

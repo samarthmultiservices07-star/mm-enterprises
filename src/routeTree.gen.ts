@@ -17,7 +17,9 @@ import { Route as TermsRouteImport } from './routes/terms'
 import { Route as AppIndexRouteImport } from './routes/app/index'
 import { Route as AppAccountsRouteImport } from './routes/app/accounts'
 import { Route as AppAuditRouteImport } from './routes/app/audit'
+import { Route as AppCardsRouteImport } from './routes/app/cards'
 import { Route as AppClosingRouteImport } from './routes/app/closing'
+import { Route as AppCommissionRouteImport } from './routes/app/commission'
 import { Route as AppCustomersRouteImport } from './routes/app/customers'
 import { Route as AppDuesRouteImport } from './routes/app/dues'
 import { Route as AppExpensesRouteImport } from './routes/app/expenses'
@@ -68,9 +70,19 @@ const AppAuditRoute = AppAuditRouteImport.update({
   path: '/audit',
   getParentRoute: () => AppRouteRoute,
 } as any)
+const AppCardsRoute = AppCardsRouteImport.update({
+  id: '/cards',
+  path: '/cards',
+  getParentRoute: () => AppRouteRoute,
+} as any)
 const AppClosingRoute = AppClosingRouteImport.update({
   id: '/closing',
   path: '/closing',
+  getParentRoute: () => AppRouteRoute,
+} as any)
+const AppCommissionRoute = AppCommissionRouteImport.update({
+  id: '/commission',
+  path: '/commission',
   getParentRoute: () => AppRouteRoute,
 } as any)
 const AppCustomersRoute = AppCustomersRouteImport.update({
@@ -127,7 +139,9 @@ export interface FileRoutesByFullPath {
   '/terms': typeof TermsRoute
   '/app/accounts': typeof AppAccountsRoute
   '/app/audit': typeof AppAuditRoute
+  '/app/cards': typeof AppCardsRoute
   '/app/closing': typeof AppClosingRoute
+  '/app/commission': typeof AppCommissionRoute
   '/app/customers': typeof AppCustomersRoute
   '/app/dues': typeof AppDuesRoute
   '/app/expenses': typeof AppExpensesRoute
@@ -146,7 +160,9 @@ export interface FileRoutesByTo {
   '/terms': typeof TermsRoute
   '/app/accounts': typeof AppAccountsRoute
   '/app/audit': typeof AppAuditRoute
+  '/app/cards': typeof AppCardsRoute
   '/app/closing': typeof AppClosingRoute
+  '/app/commission': typeof AppCommissionRoute
   '/app/customers': typeof AppCustomersRoute
   '/app/dues': typeof AppDuesRoute
   '/app/expenses': typeof AppExpensesRoute
@@ -167,7 +183,9 @@ export interface FileRoutesById {
   '/terms': typeof TermsRoute
   '/app/accounts': typeof AppAccountsRoute
   '/app/audit': typeof AppAuditRoute
+  '/app/cards': typeof AppCardsRoute
   '/app/closing': typeof AppClosingRoute
+  '/app/commission': typeof AppCommissionRoute
   '/app/customers': typeof AppCustomersRoute
   '/app/dues': typeof AppDuesRoute
   '/app/expenses': typeof AppExpensesRoute
@@ -189,7 +207,9 @@ export interface FileRouteTypes {
     | '/terms'
     | '/app/accounts'
     | '/app/audit'
+    | '/app/cards'
     | '/app/closing'
+    | '/app/commission'
     | '/app/customers'
     | '/app/dues'
     | '/app/expenses'
@@ -208,7 +228,9 @@ export interface FileRouteTypes {
     | '/terms'
     | '/app/accounts'
     | '/app/audit'
+    | '/app/cards'
     | '/app/closing'
+    | '/app/commission'
     | '/app/customers'
     | '/app/dues'
     | '/app/expenses'
@@ -228,7 +250,9 @@ export interface FileRouteTypes {
     | '/terms'
     | '/app/accounts'
     | '/app/audit'
+    | '/app/cards'
     | '/app/closing'
+    | '/app/commission'
     | '/app/customers'
     | '/app/dues'
     | '/app/expenses'
@@ -308,11 +332,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppAuditRouteImport
       parentRoute: typeof AppRouteRoute
     }
+    '/app/cards': {
+      id: '/app/cards'
+      path: '/cards'
+      fullPath: '/app/cards'
+      preLoaderRoute: typeof AppCardsRouteImport
+      parentRoute: typeof AppRouteRoute
+    }
     '/app/closing': {
       id: '/app/closing'
       path: '/closing'
       fullPath: '/app/closing'
       preLoaderRoute: typeof AppClosingRouteImport
+      parentRoute: typeof AppRouteRoute
+    }
+    '/app/commission': {
+      id: '/app/commission'
+      path: '/commission'
+      fullPath: '/app/commission'
+      preLoaderRoute: typeof AppCommissionRouteImport
       parentRoute: typeof AppRouteRoute
     }
     '/app/customers': {
@@ -384,7 +422,9 @@ declare module '@tanstack/react-router' {
 interface AppRouteRouteChildren {
   AppAccountsRoute: typeof AppAccountsRoute
   AppAuditRoute: typeof AppAuditRoute
+  AppCardsRoute: typeof AppCardsRoute
   AppClosingRoute: typeof AppClosingRoute
+  AppCommissionRoute: typeof AppCommissionRoute
   AppCustomersRoute: typeof AppCustomersRoute
   AppDuesRoute: typeof AppDuesRoute
   AppExpensesRoute: typeof AppExpensesRoute
@@ -399,7 +439,9 @@ interface AppRouteRouteChildren {
 const AppRouteRouteChildren: AppRouteRouteChildren = {
   AppAccountsRoute: AppAccountsRoute,
   AppAuditRoute: AppAuditRoute,
+  AppCardsRoute: AppCardsRoute,
   AppClosingRoute: AppClosingRoute,
+  AppCommissionRoute: AppCommissionRoute,
   AppCustomersRoute: AppCustomersRoute,
   AppDuesRoute: AppDuesRoute,
   AppExpensesRoute: AppExpensesRoute,

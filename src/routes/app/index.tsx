@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, Landmark, Receipt, Users, Wallet, Activity } from "lucide-react";
+import { ArrowDownLeft, ArrowLeftRight, CreditCard, Landmark, Receipt, Users, Wallet } from "lucide-react";
 import { useBooksQuery } from "@/components/books";
 import { format } from "@/components/kit";
 import { getDashboard, listTransactions } from "@/lib/mm/api";
@@ -42,8 +42,8 @@ function Dashboard() {
     ["Total Bank Balance", data?.balances?.bank ? format(data.balances.bank) : "—", `${data?.banks.length ?? 0} bank accounts`, Landmark],
     ["UPI Balance", data?.balances?.upi ? format(data.balances.upi) : "—", "UPI payment source", ArrowLeftRight],
     ["Payments Received", data ? format(data.flows.inflows) : "—", label, ArrowDownLeft],
-    ["Payments Sent", data ? format(data.flows.outflows) : "—", label, ArrowUpRight],
-    ["Commission Earned", data ? format(data.flows.commission) : "—", label, Activity],
+    ["Payments Sent", data ? format(data.flows.outflows) : "—", label, Wallet],
+    ["Commission Earned", data ? format(data.flows.commission) : "—", label, Receipt],
     ["Expenses", data ? format(data.flows.expenses) : "—", "Business expenses", Receipt],
   ] as const;
   return (
@@ -98,11 +98,13 @@ function Dashboard() {
       <section className="mt-3.5 rounded-[13px] border border-line bg-card p-4">
         <b className="text-sm">Quick Actions</b>
         <p className="mt-1 text-[11px] text-muted">Common business operations</p>
-        <div className="mt-4 grid grid-cols-2 gap-2.5 md:grid-cols-4">
-          <Link to="/app/transactions" search={{ type: "transfer" }} className="flex flex-col items-center gap-2 rounded-xl border border-line px-2 py-4 text-center text-[11px] font-semibold hover:bg-paper-2"><ArrowDownLeft size={19} /> Payment Transfer</Link>
-          <Link to="/app/transactions" search={{ type: "withdrawal" }} className="flex flex-col items-center gap-2 rounded-xl border border-line px-2 py-4 text-center text-[11px] font-semibold hover:bg-paper-2"><ArrowUpRight size={19} /> Withdrawal</Link>
-          <Link to="/app/customers" className="flex flex-col items-center gap-2 rounded-xl border border-line px-2 py-4 text-center text-[11px] font-semibold hover:bg-paper-2"><Users size={19} /> Add Customer</Link>
-          <Link to="/app/accounts" className="flex flex-col items-center gap-2 rounded-xl border border-line px-2 py-4 text-center text-[11px] font-semibold hover:bg-paper-2"><ArrowLeftRight size={19} /> Fund Transfer</Link>
+        <div className="mt-4 grid grid-cols-2 gap-2.5 md:grid-cols-3">
+          <Link to="/app/transactions" search={{ type: "transfer" }} className="flex flex-col items-center gap-2 rounded-xl border border-line px-2 py-4 text-center text-[11px] font-semibold hover:bg-paper-2"><ArrowDownLeft size={19} /> New Transaction</Link>
+          <Link to="/app/customers" search={{ view: "all" }} className="flex flex-col items-center gap-2 rounded-xl border border-line px-2 py-4 text-center text-[11px] font-semibold hover:bg-paper-2"><Users size={19} /> Add Customer</Link>
+          <Link to="/app/cards" className="flex flex-col items-center gap-2 rounded-xl border border-line px-2 py-4 text-center text-[11px] font-semibold hover:bg-paper-2"><CreditCard size={19} /> Card Usage</Link>
+          <Link to="/app/dues" className="flex flex-col items-center gap-2 rounded-xl border border-line px-2 py-4 text-center text-[11px] font-semibold hover:bg-paper-2"><Wallet size={19} /> Receive Payment</Link>
+          <Link to="/app/accounts" className="flex flex-col items-center gap-2 rounded-xl border border-line px-2 py-4 text-center text-[11px] font-semibold hover:bg-paper-2"><Landmark size={19} /> Cash Deposit</Link>
+          <Link to="/app/expenses" className="flex flex-col items-center gap-2 rounded-xl border border-line px-2 py-4 text-center text-[11px] font-semibold hover:bg-paper-2"><Receipt size={19} /> Add Expense</Link>
         </div>
       </section>
       <div className="mt-3.5 grid gap-3.5 lg:grid-cols-[1.6fr_1fr]">
