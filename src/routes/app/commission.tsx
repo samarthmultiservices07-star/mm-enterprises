@@ -23,7 +23,7 @@ function Page() {
   return (
     <div className="space-y-4">
       <div>
-        <h1 className="text-[25px] font-semibold tracking-tight">Commission</h1>
+        <h1 className="text-[25px] font-semibold tracking-tight">Our charge</h1>
         <p className="mt-1 text-xs text-muted">Each service has its own rate, a percent or a fixed amount. A failed transaction records no commission. Receiving it later is not a second income entry.</p>
       </div>
       <div className="grid grid-cols-2 gap-3">

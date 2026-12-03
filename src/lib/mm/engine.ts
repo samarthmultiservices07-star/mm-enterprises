@@ -892,7 +892,7 @@ export async function listSources(sql: Sql, actor: Actor) {
         const added = paise(line.debit_amount) > 0n;
         return {
           date: dateOf(line.posting_date),
-          narration: line.narration || (added ? "Added to this bank" : "Deducted from this bank"),
+          narration: line.narration || (added ? "Money coming in" : "Money going out"),
           added,
           amount: formatPaise(added ? paise(line.debit_amount) : paise(line.credit_amount)),
         };
@@ -1292,7 +1292,7 @@ async function applyLeg(
     }
   }
   const paymentId = nid();
-  const narration = kind === "COLLECTION" ? "Customer collection" : txn.service_type === "PAYMENT_WITHDRAWAL" ? "Withdrawal payout" : "Beneficiary payout";
+  const narration = kind === "COLLECTION" ? "Money coming in" : "Money going out";
   const groupId = await postJournal(sql, {
     businessId: actor.businessId,
     transactionId: txn.id,
@@ -1613,7 +1613,7 @@ export async function listTransactions(
      from txns t
      left join customers c on c.id = t.customer_id
      left join lateral (
-       select 'Into ' || case
+       select 'Coming in · ' || case
          when p.payment_method = 'CASH' then 'cash'
          when p.payment_method = 'UPI' then 'UPI'
          else coalesce(b.bank_name || ' · ' || b.nickname, a.name)
@@ -1625,7 +1625,7 @@ export async function listTransactions(
        order by p.created_at desc limit 1
      ) added on true
      left join lateral (
-       select 'From ' || case
+       select 'Going out · ' || case
          when p.payment_method = 'CASH' then 'cash'
          when p.payment_method = 'UPI' then 'UPI'
          else coalesce(b.bank_name || ' · ' || b.nickname, a.name)

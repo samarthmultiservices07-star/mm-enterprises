@@ -45,7 +45,7 @@ function Page() {
       <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-[25px] font-semibold tracking-tight">{title}</h1>
-          <p className="mt-1 text-xs text-muted">Principal is not income. Commission is. A failed entry does not move cash.</p>
+          <p className="mt-1 text-xs text-muted">The transfer amount is not our earning. Our charge is. A failed entry does not move cash.</p>
         </div>
         <button type="button" className="inline-flex items-center gap-1.5 rounded-lg bg-pine px-3 py-2 text-sm font-semibold text-on-primary" onClick={() => setOpen(true)}><Plus size={16} /> Create</button>
       </div>
@@ -63,7 +63,7 @@ function Page() {
           <table className="w-full min-w-[720px] text-left text-xs">
             <thead>
               <tr className="text-[10px] uppercase tracking-wide text-muted">
-                <th className="px-3 py-2">Transaction</th><th>Customer</th><th>Type</th><th>Added to</th><th>Sent from</th><th>Principal</th><th>Commission</th><th>Status</th><th>Date</th>
+                <th className="px-3 py-2">Transaction</th><th>Customer</th><th>Type</th><th>Money in</th><th>Money out</th><th>Amount</th><th>Our charge</th><th>Status</th><th>Date</th>
               </tr>
             </thead>
             <tbody>
@@ -97,9 +97,9 @@ function Page() {
             };
             const sent = leg(form.sentChannel, form.sentBank);
             const paid = leg(form.payChannel, form.payBank);
-            if (outgoing && !sent) { setError("Choose the bank this amount is deducted from, or choose cash."); return; }
-            if (!outgoing && form.collect && !paid) { setError("Choose where the customer paid."); return; }
-            if (form.collect && !paid) { setError("Choose where the customer paid: cash or a bank."); return; }
+            if (outgoing && !sent) { setError("Choose where the money goes out from: cash or a bank."); return; }
+            if (!outgoing && form.collect && !paid) { setError("Choose where the money came in."); return; }
+            if (form.collect && !paid) { setError("Choose where the money came in: cash or a bank."); return; }
             const paidEnough = Number(form.collect || 0) >= principal && principal > 0;
             const workflowType = outgoing && form.workflowType === "CUSTOMER_FIRST" && !paidEnough ? "BUSINESS_FIRST" : form.workflowType;
             const result = await createTransaction({ data: {
@@ -119,16 +119,16 @@ function Page() {
             }
           }}>
             <div className="mb-3 flex items-center justify-between"><h2 className="text-lg font-semibold">{title === "Transactions" ? "New transaction" : title}</h2><button type="button" onClick={() => setOpen(false)} aria-label="Close">×</button></div>
-            <Field label="Service"><select className="min-h-11 w-full rounded-lg border border-line bg-card px-3" value={form.serviceType} onChange={(event) => setForm({ ...form, serviceType: event.target.value })}>{SERVICE_TYPES.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}</select></Field>
-            <Field label="Order"><select className="min-h-11 w-full rounded-lg border border-line bg-card px-3" value={form.workflowType} onChange={(event) => setForm({ ...form, workflowType: event.target.value })}><option value="CUSTOMER_FIRST">Customer first</option><option value="BUSINESS_FIRST">Business first</option></select></Field>
+            <Field label="Work"><select className="min-h-11 w-full rounded-lg border border-line bg-card px-3" value={form.serviceType} onChange={(event) => setForm({ ...form, serviceType: event.target.value })}>{SERVICE_TYPES.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}</select></Field>
+            <Field label="Who pays first"><select className="min-h-11 w-full rounded-lg border border-line bg-card px-3" value={form.workflowType} onChange={(event) => setForm({ ...form, workflowType: event.target.value })}><option value="CUSTOMER_FIRST">Customer pays us first</option><option value="BUSINESS_FIRST">We send the money first</option></select></Field>
             <Field label="Customer name"><TextInput value={form.customerName} onChange={(event) => setForm({ ...form, customerName: event.target.value })} required /></Field>
             <Field label="Mobile"><TextInput value={form.customerMobile} onChange={(event) => setForm({ ...form, customerMobile: event.target.value })} required /></Field>
-            <Field label="Principal amount (₹)"><TextInput inputMode="decimal" value={form.principal} onChange={(event) => setForm({ ...form, principal: event.target.value })} required /></Field>
-            <Field label="Commission rate (%)"><TextInput inputMode="decimal" value={form.commissionRate} placeholder={String(rateDefault)} onChange={(event) => setForm({ ...form, commissionRate: event.target.value })} /></Field>
-            <div className="grid grid-cols-2 gap-2 rounded-lg bg-paper-2 p-3 text-xs"><span className="text-muted">Commission</span><b>{format(commission.toFixed(2))}</b><span className="text-muted">Customer total</span><b>{format((principal + commission).toFixed(2))}</b></div>
-            <Field label="Collect now" hint="What the customer handed over. Leave blank if they have not paid yet."><TextInput inputMode="decimal" value={form.collect} onChange={(event) => setForm({ ...form, collect: event.target.value })} /></Field>
-            {form.collect ? <ChannelFields label="Customer paid into" hint="Cash, or the bank where this payment was received." mode="in" amount={Number(form.collect)} channel={form.payChannel} bankId={form.payBank} sources={sourceData} onChannel={(value) => setForm({ ...form, payChannel: value, payBank: value === "CASH" ? "" : form.payBank })} onBank={(value) => setForm({ ...form, payBank: value })} /> : null}
-            {form.serviceType === "MONEY_RECEIVED" ? null : <ChannelFields label="Sent from" hint="The principal is deducted from cash or from this bank. Example: ₹10,000 for Sandeep Gaikwad sent from ICICI." mode="out" amount={principal} channel={form.sentChannel} bankId={form.sentBank} sources={sourceData} onChannel={(value) => setForm({ ...form, sentChannel: value, sentBank: value === "CASH" ? "" : form.sentBank })} onBank={(value) => setForm({ ...form, sentBank: value })} />}
+            <Field label="Transfer amount (₹)"><TextInput inputMode="decimal" value={form.principal} onChange={(event) => setForm({ ...form, principal: event.target.value })} required /></Field>
+            <Field label="Our charge (%)"><TextInput inputMode="decimal" value={form.commissionRate} placeholder={String(rateDefault)} onChange={(event) => setForm({ ...form, commissionRate: event.target.value })} /></Field>
+            <div className="grid grid-cols-2 gap-2 rounded-lg bg-paper-2 p-3 text-xs"><span className="text-muted">Our charge</span><b>{format(commission.toFixed(2))}</b><span className="text-muted">Customer pays</span><b>{format((principal + commission).toFixed(2))}</b></div>
+            <Field label="Money coming in now" hint="What the customer gave us. Leave blank if they have not paid yet."><TextInput inputMode="decimal" value={form.collect} onChange={(event) => setForm({ ...form, collect: event.target.value })} /></Field>
+            {form.collect ? <ChannelFields label="Money coming in to" hint="Cash, or the bank this payment came into." mode="in" amount={Number(form.collect)} channel={form.payChannel} bankId={form.payBank} sources={sourceData} onChannel={(value) => setForm({ ...form, payChannel: value, payBank: value === "CASH" ? "" : form.payBank })} onBank={(value) => setForm({ ...form, payBank: value })} /> : null}
+            {form.serviceType === "MONEY_RECEIVED" ? null : <ChannelFields label="Money going out from" hint="This amount leaves cash or this bank. Example: ₹10,000 for Sandeep Gaikwad goes out from ICICI." mode="out" amount={principal} channel={form.sentChannel} bankId={form.sentBank} sources={sourceData} onChannel={(value) => setForm({ ...form, sentChannel: value, sentBank: value === "CASH" ? "" : form.sentBank })} onBank={(value) => setForm({ ...form, sentBank: value })} />}
             {error ? <Notice>{error}</Notice> : null}
             <div className="mt-3 flex justify-end gap-2">
               <button type="button" className="rounded-lg border border-line px-3 py-2 text-sm" onClick={() => setOpen(false)}>Cancel</button>

@@ -14,7 +14,7 @@ const KINDS = [
   ["cash", "Cash"],
   ["bank", "Bank"],
   ["customers", "Customer outstanding"],
-  ["cards", "Credit card outstanding"],
+  ["cards", "Card amount still to pay"],
   ["udhaari", "Udhaari"],
 ] as const;
 

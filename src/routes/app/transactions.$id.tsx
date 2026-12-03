@@ -44,18 +44,18 @@ function Detail() {
       <h1 className="text-[25px] font-semibold tracking-tight">{txn.customerName}</h1>
       <p className="text-sm text-muted">{txn.date} · {txn.serviceType === "PAYMENT_WITHDRAWAL" ? "Withdrawal" : "Transfer"} · {txn.status.replaceAll("_", " ")}</p>
       <div className="grid gap-3 sm:grid-cols-3">
-        <Card><p className="text-xs text-muted">Principal</p><p className="text-xl">{format(txn.principal)}</p></Card>
-        <Card><p className="text-xs text-muted">Commission {txn.commissionRate}%</p><p className="text-xl">{format(txn.commission)}</p></Card>
-        <Card><p className="text-xs text-muted">Customer total</p><p className="text-xl">{format(txn.customerTotal)}</p></Card>
+        <Card><p className="text-xs text-muted">Transfer amount</p><p className="text-xl">{format(txn.principal)}</p></Card>
+        <Card><p className="text-xs text-muted">Our charge {txn.commissionRate}%</p><p className="text-xl">{format(txn.commission)}</p></Card>
+        <Card><p className="text-xs text-muted">Customer pays</p><p className="text-xl">{format(txn.customerTotal)}</p></Card>
       </div>
-      <Card><p className="text-sm">Collected {format(txn.collected)} · Paid out {format(txn.paidOut)} · Held {format(txn.held)} · Receivable {format(txn.receivable)}</p></Card>
+      <Card><p className="text-sm">Money in {format(txn.collected)} · Money out {format(txn.paidOut)} · Kept with us {format(txn.held)} · Still to receive {format(txn.receivable)}</p></Card>
       {!closed ? (
         <Card className="space-y-3">
-          <ChannelFields label="Cash or bank" hint="Collect adds money here. Pay out deducts it from here." channel={channel} bankId={bank} sources={sourceData} onChannel={setChannel} onBank={setBank} />
+          <ChannelFields label="Cash or bank" hint="Money coming in is added here. Money going out leaves from here." channel={channel} bankId={bank} sources={sourceData} onChannel={setChannel} onBank={setBank} />
           <Field label="Amount"><TextInput inputMode="decimal" value={amount} onChange={(event) => setAmount(event.target.value)} /></Field>
           <div className="flex flex-wrap gap-2">
-            <Button type="button" onClick={() => void act("collect")}>Collect</Button>
-            <Button type="button" variant="quiet" onClick={() => void act("payout")}>Pay out</Button>
+            <Button type="button" onClick={() => void act("collect")}>Money coming in</Button>
+            <Button type="button" variant="quiet" onClick={() => void act("payout")}>Money going out</Button>
             <Button type="button" variant="ghost" onClick={() => void act("fail")}>Mark failed</Button>
             {isOwner ? <Button type="button" variant="danger" onClick={() => void act("reverse")}>Reverse</Button> : null}
           </div>

@@ -41,8 +41,8 @@ function Page() {
           <Field label="GST"><TextInput value={gst} onChange={(event) => setGst(event.target.value)} /></Field>
           <Field label="Default credit limit"><TextInput value={creditLimit} onChange={(event) => setCreditLimit(event.target.value)} /></Field>
           <Field label="Default due days"><TextInput value={dueDays} onChange={(event) => setDueDays(event.target.value)} /></Field>
-          <Field label="Default commission %"><TextInput value={rate} onChange={(event) => setRate(event.target.value)} /></Field>
-          <p className="text-xs text-muted">Commission is recognised when the customer pays. It is income, not part of the principal.</p>
+          <Field label="Usual charge %"><TextInput value={rate} onChange={(event) => setRate(event.target.value)} /></Field>
+          <p className="text-xs text-muted">Our charge is counted when the customer pays. It is our earning, not part of the transfer amount.</p>
           {error ? <Notice>{error}</Notice> : null}
           <Button type="submit">Save</Button>
         </form>

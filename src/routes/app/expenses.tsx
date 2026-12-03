@@ -22,7 +22,7 @@ function Page() {
   if (!open) return <p className="text-sm">The owner has not opened expenses for your sign-in.</p>;
   return (
     <div className="space-y-5">
-      <div><h1 className="text-[25px] font-semibold tracking-tight">Income and expenses</h1><p className="mt-1 text-xs text-muted">Commission is already income. Do not enter it again here. Salary is its own category.</p></div>
+      <div><h1 className="text-[25px] font-semibold tracking-tight">Income and expenses</h1><p className="mt-1 text-xs text-muted">Our charge is already counted as earning. Do not enter it again here.</p></div>
       {error ? <Notice>{error}</Notice> : null}
       <Card>
         <form className="grid gap-3 sm:grid-cols-2" onSubmit={async (event) => {

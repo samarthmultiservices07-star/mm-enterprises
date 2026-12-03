@@ -44,7 +44,7 @@ const GROUPS: { label: string; items: NavItem[] }[] = [
     items: [
       { href: "/app/accounts", label: "Bank & Cash", icon: Landmark, module: "accounts" },
       { href: "/app/cards", label: "Credit Cards", icon: CreditCard, module: "cards" },
-      { href: "/app/commission", label: "Commission", icon: BadgePercent, module: "commission" },
+      { href: "/app/commission", label: "Our charge", icon: BadgePercent, module: "commission" },
     ],
   },
   {

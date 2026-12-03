@@ -29,7 +29,7 @@ function Page() {
       </div>
       <div className="grid grid-cols-2 gap-3">
         <Card><p className="text-xs text-muted">Cards</p><p className="text-2xl">{rows.length}</p></Card>
-        <Card><p className="text-xs text-muted">Outstanding</p><p className="text-2xl">{format(used.toFixed(2))}</p></Card>
+        <Card><p className="text-xs text-muted">Still to pay</p><p className="text-2xl">{format(used.toFixed(2))}</p></Card>
       </div>
       {error ? <Notice>{error}</Notice> : null}
       <Card>

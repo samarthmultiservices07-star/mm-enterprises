@@ -41,9 +41,9 @@ function Dashboard() {
     ["Cash in Drawer", data?.balances?.cash ? format(data.balances.cash) : "—", "Physical cash balance", Wallet],
     ["Total Bank Balance", data?.balances?.bank ? format(data.balances.bank) : "—", `${data?.banks.length ?? 0} bank accounts`, Landmark],
     ["UPI Balance", data?.balances?.upi ? format(data.balances.upi) : "—", "UPI payment source", ArrowLeftRight],
-    ["Payments Received", data ? format(data.flows.inflows) : "—", label, ArrowDownLeft],
-    ["Payments Sent", data ? format(data.flows.outflows) : "—", label, Wallet],
-    ["Commission Earned", data ? format(data.flows.commission) : "—", label, Receipt],
+    ["Money coming in", data ? format(data.flows.inflows) : "—", label, ArrowDownLeft],
+    ["Money going out", data ? format(data.flows.outflows) : "—", label, Wallet],
+    ["Our charge", data ? format(data.flows.commission) : "—", label, Receipt],
     ["Expenses", data ? format(data.flows.expenses) : "—", "Business expenses", Receipt],
   ] as const;
   return (
@@ -130,9 +130,9 @@ function Dashboard() {
           ))}
         </section>
         <section className="rounded-[13px] border border-line bg-card p-4">
-          <div className="mb-2 flex items-center justify-between"><div><b className="text-sm">Money Due Overview</b><p className="mt-1 text-[11px] text-muted">Outstanding amounts</p></div><Link to="/app/dues" className="text-[11px] text-muted">View details →</Link></div>
-          <div className="flex justify-between border-b border-line py-3.5 text-sm"><span className="text-muted">Total Receivable</span><b>{data?.balances?.receivable ? format(data.balances.receivable) : "—"}</b></div>
-          <div className="flex justify-between border-b border-line py-3.5 text-sm"><span className="text-muted">Total Payable</span><b>{data?.balances?.payable ? format(data.balances.payable) : "—"}</b></div>
+          <div className="mb-2 flex items-center justify-between"><div><b className="text-sm">Money still due</b><p className="mt-1 text-[11px] text-muted">What is left to receive or pay</p></div><Link to="/app/dues" className="text-[11px] text-muted">View details →</Link></div>
+          <div className="flex justify-between border-b border-line py-3.5 text-sm"><span className="text-muted">Money to receive</span><b>{data?.balances?.receivable ? format(data.balances.receivable) : "—"}</b></div>
+          <div className="flex justify-between border-b border-line py-3.5 text-sm"><span className="text-muted">Money to pay</span><b>{data?.balances?.payable ? format(data.balances.payable) : "—"}</b></div>
           <div className="flex justify-between py-3.5 text-sm"><span className="text-muted">Pending Transactions</span><b>{data?.counts.pending ?? "—"}</b></div>
         </section>
       </div>

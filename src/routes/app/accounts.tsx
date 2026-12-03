@@ -48,12 +48,12 @@ function Page() {
                 <ul className="mt-2 space-y-1 text-xs text-muted">
                   {item.activity.map((line, index) => (
                     <li key={`${item.id}-${index}`} className="flex justify-between gap-3">
-                      <span>{line.date} · {line.added ? "Added" : "Deducted"} · {line.narration}</span>
+                      <span>{line.date} · {line.added ? "Money in" : "Money out"} · {line.narration}</span>
                       <b className="text-ink">{line.added ? "+" : "−"}{format(line.amount)}</b>
                     </li>
                   ))}
                 </ul>
-              ) : <p className="mt-2 text-xs text-muted">No payment added to this bank yet.</p>}
+              ) : <p className="mt-2 text-xs text-muted">No money in or out on this bank yet.</p>}
             </li>
           ))}
         </ul>
