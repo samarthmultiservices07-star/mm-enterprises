@@ -63,7 +63,7 @@ function Page() {
           <table className="w-full min-w-[720px] text-left text-xs">
             <thead>
               <tr className="text-[10px] uppercase tracking-wide text-muted">
-                <th className="px-3 py-2">Transaction</th><th>Customer</th><th>Type</th><th>Sent from</th><th>Principal</th><th>Commission</th><th>Status</th><th>Date</th>
+                <th className="px-3 py-2">Transaction</th><th>Customer</th><th>Type</th><th>Added to</th><th>Sent from</th><th>Principal</th><th>Commission</th><th>Status</th><th>Date</th>
               </tr>
             </thead>
             <tbody>
@@ -72,14 +72,15 @@ function Page() {
                   <td className="px-3 py-3 font-semibold"><Link to="/app/transactions/$id" params={{ id: row.id }}>{row.id.slice(0, 8)}</Link></td>
                   <td>{row.customerName}</td>
                   <td>{serviceLabel(row.serviceType)}</td>
-                  <td>{row.channel ?? "—"}</td>
+                  <td>{row.addedTo ?? "—"}</td>
+                  <td>{row.sentFrom ?? "—"}</td>
                   <td>{format(row.principal)}</td>
                   <td>{format(row.commission)}</td>
                   <td><span className="rounded-full border border-line px-2 py-1 text-[10px]">{row.status.replaceAll("_", " ")}</span></td>
                   <td>{row.date}</td>
                 </tr>
               ))}
-              {rows.length === 0 ? <tr><td className="px-3 py-6 text-muted" colSpan={8}>No transactions yet.</td></tr> : null}
+              {rows.length === 0 ? <tr><td className="px-3 py-6 text-muted" colSpan={9}>No transactions yet.</td></tr> : null}
             </tbody>
           </table>
         </div>

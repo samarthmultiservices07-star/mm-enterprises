@@ -882,6 +882,21 @@ export async function listSources(sql: Sql, actor: Actor) {
       branch: bank.branch,
       active: bank.is_active,
       balance: formatPaise(await assetBalance(sql, actor.businessId, bank.ledger_account_id, asOf)),
+      activity: (await rows<{ posting_date: string; narration: string | null; debit_amount: string; credit_amount: string }>(
+        sql,
+        `select posting_date, narration, debit_amount::text, credit_amount::text
+         from journal_entries where business_id = $1 and account_id = $2
+         order by posting_date desc, created_at desc limit 6`,
+        [actor.businessId, bank.ledger_account_id],
+      )).map((line) => {
+        const added = paise(line.debit_amount) > 0n;
+        return {
+          date: dateOf(line.posting_date),
+          narration: line.narration || (added ? "Added to this bank" : "Deducted from this bank"),
+          added,
+          amount: formatPaise(added ? paise(line.debit_amount) : paise(line.credit_amount)),
+        };
+      }),
     });
   }
   return { cash, upi, banks: bankRows, asOf };
@@ -1592,24 +1607,35 @@ export async function listTransactions(
     `select count(*)::int as count from txns t left join customers c on c.id = t.customer_id where ${where}`,
     params,
   );
-  const list = await rows<TxnRow & { customer_name: string | null; customer_mobile: string | null; channel: string | null }>(
+  const list = await rows<TxnRow & { customer_name: string | null; customer_mobile: string | null; added_to: string | null; sent_from: string | null }>(
     sql,
-    `select t.*, c.name as customer_name, c.mobile as customer_mobile, pay.channel
+    `select t.*, c.name as customer_name, c.mobile as customer_mobile, added.added_to, sent.sent_from
      from txns t
      left join customers c on c.id = t.customer_id
      left join lateral (
-       select case when p.payment_type = 'BENEFICIARY_PAYOUT' then 'From ' else 'Into ' end || case
+       select 'Into ' || case
          when p.payment_method = 'CASH' then 'cash'
          when p.payment_method = 'UPI' then 'UPI'
          else coalesce(b.bank_name || ' · ' || b.nickname, a.name)
-       end as channel
+       end as added_to
        from payments p
        join ledger_accounts a on a.id = p.account_id
        left join bank_accounts b on b.ledger_account_id = p.account_id and b.business_id = p.business_id
-       where p.transaction_id = t.id and p.business_id = t.business_id and p.payment_status = 'POSTED'
-       order by case when p.payment_type = 'BENEFICIARY_PAYOUT' then 0 else 1 end, p.created_at desc
-       limit 1
-     ) pay on true
+       where p.transaction_id = t.id and p.business_id = t.business_id and p.payment_status = 'POSTED' and p.payment_type = 'CUSTOMER_COLLECTION'
+       order by p.created_at desc limit 1
+     ) added on true
+     left join lateral (
+       select 'From ' || case
+         when p.payment_method = 'CASH' then 'cash'
+         when p.payment_method = 'UPI' then 'UPI'
+         else coalesce(b.bank_name || ' · ' || b.nickname, a.name)
+       end as sent_from
+       from payments p
+       join ledger_accounts a on a.id = p.account_id
+       left join bank_accounts b on b.ledger_account_id = p.account_id and b.business_id = p.business_id
+       where p.transaction_id = t.id and p.business_id = t.business_id and p.payment_status = 'POSTED' and p.payment_type = 'BENEFICIARY_PAYOUT'
+       order by p.created_at desc limit 1
+     ) sent on true
      where ${where}
      order by t.transaction_date desc, t.created_at desc
      limit ${limit} offset ${offset}`,
@@ -1617,7 +1643,7 @@ export async function listTransactions(
   );
   return {
     total: Number(totalRow?.count ?? 0),
-    rows: list.map((row) => ({ ...presentTxn(row), customerName: row.customer_name, customerMobile: row.customer_mobile, channel: row.channel })),
+    rows: list.map((row) => ({ ...presentTxn(row), customerName: row.customer_name, customerMobile: row.customer_mobile, addedTo: row.added_to, sentFrom: row.sent_from })),
   };
 }
 

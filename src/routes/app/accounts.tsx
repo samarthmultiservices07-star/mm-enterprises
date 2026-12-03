@@ -36,12 +36,24 @@ function Page() {
       <Card>
         <ul className="divide-y divide-line text-sm">
           {data?.banks.map((item) => (
-            <li key={item.id} className="flex flex-wrap items-center justify-between gap-2 py-3">
-              <div><p>{item.nickname}</p><p className="text-xs text-muted">{revealed[item.id] ?? item.masked} {item.active ? "" : "· inactive"}</p></div>
-              <div className="flex items-center gap-2">
-                <span>{item.balance ? format(item.balance) : ""}</span>
-                {isOwner ? <Button type="button" variant="ghost" onClick={async () => { const result = await revealBank({ data: { id: item.id } }); if (result.ok) setRevealed((prev) => ({ ...prev, [item.id]: result.data.accountNumber })); else setError(result.error); }}>Show number</Button> : null}
+            <li key={item.id} className="py-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div><p>{item.bankName} · {item.nickname}</p><p className="text-xs text-muted">{revealed[item.id] ?? item.masked} {item.active ? "" : "· inactive"}</p></div>
+                <div className="flex items-center gap-2">
+                  <span>{item.balance ? format(item.balance) : ""}</span>
+                  {isOwner ? <Button type="button" variant="ghost" onClick={async () => { const result = await revealBank({ data: { id: item.id } }); if (result.ok) setRevealed((prev) => ({ ...prev, [item.id]: result.data.accountNumber })); else setError(result.error); }}>Show number</Button> : null}
+                </div>
               </div>
+              {item.activity?.length ? (
+                <ul className="mt-2 space-y-1 text-xs text-muted">
+                  {item.activity.map((line, index) => (
+                    <li key={`${item.id}-${index}`} className="flex justify-between gap-3">
+                      <span>{line.date} · {line.added ? "Added" : "Deducted"} · {line.narration}</span>
+                      <b className="text-ink">{line.added ? "+" : "−"}{format(line.amount)}</b>
+                    </li>
+                  ))}
+                </ul>
+              ) : <p className="mt-2 text-xs text-muted">No payment added to this bank yet.</p>}
             </li>
           ))}
         </ul>
