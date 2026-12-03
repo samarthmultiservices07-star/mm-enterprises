@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { newKey, useBooksQuery } from "@/components/books";
 import { Button, Card, Field, format, Notice, TextInput } from "@/components/kit";
-import { SourceFields } from "@/components/source-fields";
+import { ChannelFields } from "@/components/source-fields";
 import { failTransaction, listSources, postCollection, postPayout, reverseTransaction, transactionDetail } from "@/lib/mm/api";
 
 export const Route = createFileRoute("/app/transactions/$id")({ component: Detail });
@@ -18,7 +18,7 @@ function Detail() {
   const [error, setError] = useState("");
   const [date, setDate] = useState("");
   const [amount, setAmount] = useState("");
-  const [method, setMethod] = useState("CASH");
+  const [channel, setChannel] = useState<"CASH" | "ONLINE">("CASH");
   const [bank, setBank] = useState("");
   useEffect(() => { setDate(new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date())); }, []);
   if (!query.data) return <p className="text-sm text-muted">Loading…</p>;
@@ -27,9 +27,11 @@ function Detail() {
   const closed = txn.status === "REVERSED" || txn.status === "FAILED" || txn.status === "COMPLETED";
   const sourceData = sources.data?.ok ? sources.data.data : undefined;
   async function act(kind: "collect" | "payout" | "reverse" | "fail") {
+    const method = channel === "CASH" ? "CASH" : bank === "UPI" ? "UPI" : "BANK";
+    if ((kind === "collect" || kind === "payout") && method === "BANK" && !bank) { setError("Choose the bank account."); return; }
     const idempotencyKey = newKey();
-    const result = kind === "collect" ? await postCollection({ data: { id, amount, method, bankAccountId: bank, date, idempotencyKey } })
-      : kind === "payout" ? await postPayout({ data: { id, amount, method, bankAccountId: bank, date, idempotencyKey } })
+    const result = kind === "collect" ? await postCollection({ data: { id, amount, method, bankAccountId: method === "BANK" ? bank : "", date, idempotencyKey } })
+      : kind === "payout" ? await postPayout({ data: { id, amount, method, bankAccountId: method === "BANK" ? bank : "", date, idempotencyKey } })
         : kind === "reverse" ? await reverseTransaction({ data: { id, idempotencyKey } })
           : await failTransaction({ data: { id } });
     if (!result.ok) { setError(result.error); return; }
@@ -49,7 +51,7 @@ function Detail() {
       <Card><p className="text-sm">Collected {format(txn.collected)} · Paid out {format(txn.paidOut)} · Held {format(txn.held)} · Receivable {format(txn.receivable)}</p></Card>
       {!closed ? (
         <Card className="space-y-3">
-          <SourceFields label="Account" method={method} bankId={bank} sources={sourceData} onMethod={setMethod} onBank={setBank} />
+          <ChannelFields channel={channel} bankId={bank} sources={sourceData} onChannel={setChannel} onBank={setBank} />
           <Field label="Amount"><TextInput inputMode="decimal" value={amount} onChange={(event) => setAmount(event.target.value)} /></Field>
           <div className="flex flex-wrap gap-2">
             <Button type="button" onClick={() => void act("collect")}>Collect</Button>

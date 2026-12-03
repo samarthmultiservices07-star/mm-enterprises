@@ -69,6 +69,17 @@ function Dashboard() {
           </article>
         ))}
       </div>
+      <section className="mt-3.5 rounded-[13px] border border-line bg-card p-4">
+        <b className="text-sm">Daily control</b>
+        <p className="mt-1 text-[11px] text-muted">Cash in the drawer and the balance in each bank. New bank accounts are added in Bank & Cash, not on a transaction.</p>
+        <div className="mt-3 divide-y divide-line text-sm">
+          <div className="flex justify-between py-2.5"><span className="text-muted">Cash</span><b>{data?.balances?.cash ? format(data.balances.cash) : "—"}</b></div>
+          {(data?.banks ?? []).map((item) => (
+            <div key={item.name} className="flex justify-between gap-3 py-2.5"><span className="text-muted">{item.name}</span><b>{format(item.balance)}</b></div>
+          ))}
+          <div className="flex justify-between py-2.5"><span className="text-muted">All banks</span><b>{data?.balances?.bank ? format(data.balances.bank) : "—"}</b></div>
+        </div>
+      </section>
       <div className="mt-3.5 grid gap-3.5 lg:grid-cols-[1.6fr_1fr]">
         <section className="rounded-[13px] border border-line bg-card p-4">
           <div className="flex items-center justify-between"><div><b className="text-sm">Transaction Activity</b><p className="mt-1 text-[11px] text-muted">Daily activity overview</p></div><span className="rounded-full border border-line px-2 py-1 text-[10px] text-muted">{label}</span></div>

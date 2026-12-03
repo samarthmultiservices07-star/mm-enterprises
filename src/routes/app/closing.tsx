@@ -24,7 +24,11 @@ function Page() {
       <h1 className="text-[25px] font-semibold tracking-tight">Day close</h1>
       {error ? <Notice>{error}</Notice> : null}
       <Card>
-        <p className="text-sm">Expected cash {expected ? format(expected) : "…"}</p>
+        <p className="text-sm">Cash in drawer {expected ? format(expected) : "…"}</p>
+        <ul className="mt-3 divide-y divide-line text-sm">
+          {preview.data?.ok ? preview.data.data.banks.map((bank) => <li key={bank.name} className="flex justify-between py-2"><span>{bank.name}</span><b>{format(bank.balance)}</b></li>) : null}
+          {preview.data?.ok ? <li className="flex justify-between py-2"><span>UPI</span><b>{format(preview.data.data.upi)}</b></li> : null}
+        </ul>
         <form className="mt-3 flex flex-wrap items-end gap-2" onSubmit={async (event) => {
           event.preventDefault();
           const result = await confirmClosing({ data: { date, actualCash: actual, idempotencyKey: newKey() } });

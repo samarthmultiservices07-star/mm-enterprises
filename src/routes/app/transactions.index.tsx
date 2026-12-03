@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { Plus, Search } from "lucide-react";
 import { newKey, useBooksQuery } from "@/components/books";
 import { Field, Notice, TextInput, format } from "@/components/kit";
-import { SourceFields } from "@/components/source-fields";
+import { ChannelFields } from "@/components/source-fields";
 import { createTransaction, listSources, listTransactions } from "@/lib/mm/api";
 import { SERVICE_TYPES, serviceLabel } from "@/lib/mm/services";
 
@@ -27,7 +27,7 @@ function Page() {
   const [search, setSearch] = useState("");
   const [open, setOpen] = useState(false);
   const [date, setDate] = useState("");
-  const [form, setForm] = useState({ serviceType: serviceType || "PAYMENT_TRANSFER", workflowType: "CUSTOMER_FIRST", customerName: "", customerMobile: "", principal: "", commissionRate: "", collect: "", method: "CASH", bank: "" });
+  const [form, setForm] = useState({ serviceType: serviceType || "PAYMENT_TRANSFER", workflowType: "CUSTOMER_FIRST", customerName: "", customerMobile: "", principal: "", commissionRate: "", collect: "", channel: "CASH" as "CASH" | "ONLINE", bank: "" });
   useEffect(() => { setDate(new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date())); }, []);
   useEffect(() => { setForm((prev) => ({ ...prev, serviceType: serviceType || prev.serviceType })); }, [serviceType]);
   const sourceData = sources.data?.ok ? sources.data.data : undefined;
@@ -63,7 +63,7 @@ function Page() {
           <table className="w-full min-w-[720px] text-left text-xs">
             <thead>
               <tr className="text-[10px] uppercase tracking-wide text-muted">
-                <th className="px-3 py-2">Transaction</th><th>Customer</th><th>Type</th><th>Principal</th><th>Commission</th><th>Status</th><th>Date</th>
+                <th className="px-3 py-2">Transaction</th><th>Customer</th><th>Type</th><th>Through</th><th>Principal</th><th>Commission</th><th>Status</th><th>Date</th>
               </tr>
             </thead>
             <tbody>
@@ -72,13 +72,14 @@ function Page() {
                   <td className="px-3 py-3 font-semibold"><Link to="/app/transactions/$id" params={{ id: row.id }}>{row.id.slice(0, 8)}</Link></td>
                   <td>{row.customerName}</td>
                   <td>{serviceLabel(row.serviceType)}</td>
+                  <td>{row.channel ?? "—"}</td>
                   <td>{format(row.principal)}</td>
                   <td>{format(row.commission)}</td>
                   <td><span className="rounded-full border border-line px-2 py-1 text-[10px]">{row.status.replaceAll("_", " ")}</span></td>
                   <td>{row.date}</td>
                 </tr>
               ))}
-              {rows.length === 0 ? <tr><td className="px-3 py-6 text-muted" colSpan={7}>No transactions yet.</td></tr> : null}
+              {rows.length === 0 ? <tr><td className="px-3 py-6 text-muted" colSpan={8}>No transactions yet.</td></tr> : null}
             </tbody>
           </table>
         </div>
@@ -87,9 +88,11 @@ function Page() {
         <div className="fixed inset-0 z-40 grid place-items-center bg-overlay p-4" onClick={(event) => { if (event.target === event.currentTarget) setOpen(false); }}>
           <form className="max-h-[90vh] w-full max-w-md overflow-auto rounded-2xl border border-line bg-card p-5" onSubmit={async (event) => {
             event.preventDefault();
+            if (form.channel === "ONLINE" && !form.bank) { setError("Choose the bank account this online transaction uses."); return; }
+            const method = form.channel === "CASH" ? "CASH" : form.bank === "UPI" ? "UPI" : "BANK";
             const result = await createTransaction({ data: {
               ...form, date, idempotencyKey: newKey(),
-              collection: form.collect ? { amount: form.collect, method: form.method, bankAccountId: form.bank } : null,
+              collection: form.collect ? { amount: form.collect, method, bankAccountId: method === "BANK" ? form.bank : "" } : null,
             } });
             if (!result.ok) setError(result.error);
             else {
@@ -108,8 +111,8 @@ function Page() {
             <Field label="Principal amount (₹)"><TextInput inputMode="decimal" value={form.principal} onChange={(event) => setForm({ ...form, principal: event.target.value })} required /></Field>
             <Field label="Commission rate (%)"><TextInput inputMode="decimal" value={form.commissionRate} placeholder={String(rateDefault)} onChange={(event) => setForm({ ...form, commissionRate: event.target.value })} /></Field>
             <div className="grid grid-cols-2 gap-2 rounded-lg bg-paper-2 p-3 text-xs"><span className="text-muted">Commission</span><b>{format(commission.toFixed(2))}</b><span className="text-muted">Customer total</span><b>{format((principal + commission).toFixed(2))}</b></div>
-            <Field label="Collect now" hint="Leave blank to record the order only"><TextInput inputMode="decimal" value={form.collect} onChange={(event) => setForm({ ...form, collect: event.target.value })} /></Field>
-            <SourceFields label="Collection account" method={form.method} bankId={form.bank} sources={sourceData} onMethod={(value) => setForm({ ...form, method: value })} onBank={(value) => setForm({ ...form, bank: value })} />
+            <Field label="Collect now" hint="Leave blank to record the order only. The amount then moves in the account you choose."><TextInput inputMode="decimal" value={form.collect} onChange={(event) => setForm({ ...form, collect: event.target.value })} /></Field>
+            <ChannelFields channel={form.channel} bankId={form.bank} sources={sourceData} onChannel={(value) => setForm({ ...form, channel: value, bank: value === "CASH" ? "" : form.bank })} onBank={(value) => setForm({ ...form, bank: value })} />
             {error ? <Notice>{error}</Notice> : null}
             <div className="mt-3 flex justify-end gap-2">
               <button type="button" className="rounded-lg border border-line px-3 py-2 text-sm" onClick={() => setOpen(false)}>Cancel</button>

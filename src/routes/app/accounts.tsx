@@ -26,7 +26,8 @@ function Page() {
   async function refresh() { await client.invalidateQueries({ queryKey: ["sources"] }); await client.invalidateQueries({ queryKey: ["dash"] }); }
   return (
     <div className="space-y-5">
-      <h1 className="text-[25px] font-semibold tracking-tight">Accounts</h1>
+      <h1 className="text-[25px] font-semibold tracking-tight">Bank and cash</h1>
+      <p className="text-sm text-muted">Add every bank account here — ICICI, HDFC, and any others. The transaction form only chooses one of these. It does not add a new account.</p>
       {error ? <Notice>{error}</Notice> : null}
       <div className="grid gap-3 sm:grid-cols-2">
         <Card><p className="text-xs text-muted">Cash</p><p className="text-2xl">{data?.cash ? format(data.cash) : "—"}</p></Card>

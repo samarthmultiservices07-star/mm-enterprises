@@ -868,9 +868,8 @@ export async function listSources(sql: Sql, actor: Actor) {
      from bank_accounts where business_id = $1 order by created_at asc`,
     [actor.businessId],
   );
-  const withBalance = actor.role === "OWNER" || actor.modules.includes("accounts");
-  const cash = withBalance ? formatPaise(await assetBalance(sql, actor.businessId, cashId, asOf)) : null;
-  const upi = withBalance ? formatPaise(await assetBalance(sql, actor.businessId, upiId, asOf)) : null;
+  const cash = formatPaise(await assetBalance(sql, actor.businessId, cashId, asOf));
+  const upi = formatPaise(await assetBalance(sql, actor.businessId, upiId, asOf));
   const bankRows = [];
   for (const bank of banks) {
     bankRows.push({
@@ -882,7 +881,7 @@ export async function listSources(sql: Sql, actor: Actor) {
       ifsc: bank.ifsc,
       branch: bank.branch,
       active: bank.is_active,
-      balance: withBalance ? formatPaise(await assetBalance(sql, actor.businessId, bank.ledger_account_id, asOf)) : null,
+      balance: formatPaise(await assetBalance(sql, actor.businessId, bank.ledger_account_id, asOf)),
     });
   }
   return { cash, upi, banks: bankRows, asOf };
@@ -1588,10 +1587,24 @@ export async function listTransactions(
     `select count(*)::int as count from txns t left join customers c on c.id = t.customer_id where ${where}`,
     params,
   );
-  const list = await rows<TxnRow & { customer_name: string | null; customer_mobile: string | null }>(
+  const list = await rows<TxnRow & { customer_name: string | null; customer_mobile: string | null; channel: string | null }>(
     sql,
-    `select t.*, c.name as customer_name, c.mobile as customer_mobile
-     from txns t left join customers c on c.id = t.customer_id
+    `select t.*, c.name as customer_name, c.mobile as customer_mobile, pay.channel
+     from txns t
+     left join customers c on c.id = t.customer_id
+     left join lateral (
+       select case
+         when p.payment_method = 'CASH' then 'Cash'
+         when p.payment_method = 'UPI' then 'UPI'
+         else coalesce(b.nickname, a.name)
+       end as channel
+       from payments p
+       join ledger_accounts a on a.id = p.account_id
+       left join bank_accounts b on b.ledger_account_id = p.account_id and b.business_id = p.business_id
+       where p.transaction_id = t.id and p.business_id = t.business_id and p.payment_status = 'POSTED'
+       order by p.created_at desc
+       limit 1
+     ) pay on true
      where ${where}
      order by t.transaction_date desc, t.created_at desc
      limit ${limit} offset ${offset}`,
@@ -1599,7 +1612,7 @@ export async function listTransactions(
   );
   return {
     total: Number(totalRow?.count ?? 0),
-    rows: list.map((row) => ({ ...presentTxn(row), customerName: row.customer_name, customerMobile: row.customer_mobile })),
+    rows: list.map((row) => ({ ...presentTxn(row), customerName: row.customer_name, customerMobile: row.customer_mobile, channel: row.channel })),
   };
 }
 
@@ -2080,7 +2093,7 @@ export async function dashboard(sql: Sql, actor: Actor, preset: DatePreset, cust
   let balances = null;
   let banks: { name: string; balance: string }[] = [];
   let employees: { name: string; txns: number; principal: string; commission: string }[] = [];
-  if (owner) {
+  {
     const cash = await netLiquid(sql, actor.businessId, range.to, "<=");
     const bank = await netLiquid(sql, actor.businessId, range.to, "<=", "BANK");
     const upi = await netLiquid(sql, actor.businessId, range.to, "<=", "UPI");
@@ -2091,16 +2104,16 @@ export async function dashboard(sql: Sql, actor: Actor, preset: DatePreset, cust
     const funds = paise((await first<{ bal: string }>(sql, `select coalesce(sum(case when a.code='2000' then j.credit_amount-j.debit_amount else 0 end),0) as bal from journal_entries j join ledger_accounts a on a.id=j.account_id where j.business_id=$1 and j.posting_date <= $2`, [actor.businessId, range.to]))?.bal);
     const payable = paise((await first<{ bal: string }>(sql, `select coalesce(sum(case when a.code='2100' then j.credit_amount-j.debit_amount else 0 end),0) as bal from journal_entries j join ledger_accounts a on a.id=j.account_id where j.business_id=$1 and j.posting_date <= $2`, [actor.businessId, range.to]))?.bal);
     const deposits = paise((await first<{ bal: string }>(sql, `select coalesce(sum(case when a.code='2200' then j.credit_amount-j.debit_amount else 0 end),0) as bal from journal_entries j join ledger_accounts a on a.id=j.account_id where j.business_id=$1 and j.posting_date <= $2`, [actor.businessId, range.to]))?.bal);
-    const activeBanks = await rows<{ nickname: string; ledger_account_id: string; is_active: boolean }>(
+    const activeBanks = await rows<{ nickname: string; bank_name: string; account_last4: string; ledger_account_id: string; is_active: boolean }>(
       sql,
-      `select nickname, ledger_account_id, is_active from bank_accounts where business_id = $1`,
+      `select nickname, bank_name, account_last4, ledger_account_id, is_active from bank_accounts where business_id = $1 order by created_at asc`,
       [actor.businessId],
     );
     let activeBank = 0n;
     for (const item of activeBanks) {
       const balance = await assetBalance(sql, actor.businessId, item.ledger_account_id, range.to);
       if (item.is_active) activeBank += balance;
-      banks.push({ name: item.nickname, balance: formatPaise(balance) });
+      banks.push({ name: `${item.bank_name} · ${item.nickname} · ${item.account_last4}`, balance: formatPaise(balance) });
     }
     const biz = await first<{ upi_active: boolean }>(sql, `select upi_active from businesses where id = $1`, [actor.businessId]);
     balances = {
@@ -2118,6 +2131,7 @@ export async function dashboard(sql: Sql, actor: Actor, preset: DatePreset, cust
       bankMove: formatPaise(bank - (await netLiquid(sql, actor.businessId, addDays(range.from, -1), "<=", "BANK"))),
       upiMove: formatPaise(upi - (await netLiquid(sql, actor.businessId, addDays(range.from, -1), "<=", "UPI"))),
     };
+    if (owner) {
     const people = await rows<{ name: string; txns: number; principal: string; commission: string }>(
       sql,
       `select u.name, count(*)::int as txns, coalesce(sum(t.principal_amount),0) as principal, coalesce(sum(t.commission_amount),0) as commission
@@ -2132,6 +2146,7 @@ export async function dashboard(sql: Sql, actor: Actor, preset: DatePreset, cust
       principal: String(person.principal),
       commission: String(person.commission),
     }));
+    }
   }
   const commission = paise(income?.commission);
   const expenses = paise(income?.expenses);
