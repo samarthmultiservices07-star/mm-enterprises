@@ -81,10 +81,10 @@ export function ThemeSwitch({ labeled = false }: { labeled?: boolean }) {
               aria-label={item.label}
               title={item.label}
               onClick={() => choose(item.id)}
-              className={`inline-flex min-h-9 items-center gap-1.5 rounded-lg px-2.5 text-sm ${selected ? "bg-pine text-on-primary" : "text-muted hover:bg-paper-2 hover:text-ink"}`}
+              className={`inline-flex min-h-9 items-center gap-1.5 rounded-lg px-2 text-xs sm:px-2.5 sm:text-sm ${selected ? "bg-pine text-on-primary" : "text-muted hover:bg-paper-2 hover:text-ink"}`}
             >
               <Icon className="h-4 w-4" aria-hidden="true" />
-              {labeled ? <span>{item.label}</span> : null}
+              <span>{labeled ? item.label : item.id === "dark-green" ? "Green" : item.label}</span>
             </button>
           );
         })}

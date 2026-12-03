@@ -1,9 +1,9 @@
 import { Link, useRouterState } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeftRight, BadgePercent, CalendarCheck, ChartNoAxesColumn, CreditCard, Landmark, LayoutDashboard, Leaf, Menu, Moon, Receipt, Settings, ShieldCheck, Sun, UserRound, Users, Wallet, X } from "lucide-react";
+import { ArrowLeftRight, BadgePercent, CalendarCheck, ChartNoAxesColumn, CreditCard, Landmark, LayoutDashboard, Menu, Receipt, Settings, ShieldCheck, UserRound, Users, Wallet, X } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Button, Card, Field, Notice, TextInput } from "@/components/kit";
-import { useTheme } from "@/components/theme";
+import { ThemeSwitch } from "@/components/theme";
 import { UserButton } from "@/lib/auth/gates";
 import { acceptInvite, createBusiness, getContext } from "@/lib/mm/api";
 import { moduleForPath, type ModuleId } from "@/lib/mm/modules";
@@ -74,9 +74,6 @@ function crumb(pathname: string) {
 export function Shell({ role, modules, name, children }: { role: "OWNER" | "EMPLOYEE"; modules: ModuleId[]; name: string; children: ReactNode }) {
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const [open, setOpen] = useState(false);
-  const { theme, choose } = useTheme();
-  const cycle = () => choose(theme === "light" ? "dark" : theme === "dark" ? "dark-green" : "light");
-  const ThemeIcon = theme === "light" ? Sun : theme === "dark" ? Moon : Leaf;
   const allowed = (item: NavItem) => {
     if (item.module === "owner") return role === "OWNER";
     if (item.module === "settings" || !item.module) return true;
@@ -135,10 +132,7 @@ export function Shell({ role, modules, name, children }: { role: "OWNER" | "EMPL
             <button type="button" className="grid h-10 w-10 place-items-center rounded-lg border border-line md:hidden" onClick={() => setOpen(true)} aria-label="Open menu"><Menu className="h-4 w-4" /></button>
             <p className="text-sm font-semibold">{crumb(pathname)}</p>
           </div>
-          <button type="button" className="inline-flex items-center gap-2 rounded-lg border border-line bg-card px-2.5 py-2 text-sm" onClick={cycle} title="Theme">
-            <ThemeIcon size={18} />
-            <span className="hidden sm:inline">{theme === "dark-green" ? "Dark Green" : theme === "dark" ? "Dark" : "Light"}</span>
-          </button>
+          <ThemeSwitch />
         </header>
         <div className="mx-auto max-w-[1500px] px-4 py-5 md:px-6">{children}</div>
       </div>

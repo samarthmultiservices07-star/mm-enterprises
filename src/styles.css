@@ -3,29 +3,29 @@
 /* Runtime tokens. Utilities point at these so a theme switch does not reload the page. */
 :root,
 [data-theme="light"] {
-  --mm-bg: #f6f7f8;
+  --mm-bg: #f4f7f5;
   --mm-surface: #ffffff;
-  --mm-surface-2: #f3f4f5;
-  --mm-surface-3: #f3f4f5;
-  --mm-hover: #f3f4f5;
-  --mm-text: #111111;
-  --mm-text-2: #71717a;
-  --mm-text-muted: #71717a;
-  --mm-border: #e5e7eb;
-  --mm-border-2: #e5e7eb;
-  --mm-primary: #111111;
-  --mm-primary-hover: #333333;
+  --mm-surface-2: #eef3f0;
+  --mm-surface-3: #eef3f0;
+  --mm-hover: #e7f0ea;
+  --mm-text: #142018;
+  --mm-text-2: #5c6b62;
+  --mm-text-muted: #5c6b62;
+  --mm-border: #d7e2db;
+  --mm-border-2: #d7e2db;
+  --mm-primary: #157a4b;
+  --mm-primary-hover: #0f5e39;
   --mm-on-primary: #ffffff;
-  --mm-focus: #111111;
+  --mm-focus: #157a4b;
   --mm-danger: #9b3a3a;
   --mm-warn: #8a5a2a;
-  --mm-accent: #111111;
-  --mm-accent-soft: #71717a;
+  --mm-accent: #157a4b;
+  --mm-accent-soft: #3d8f66;
   --mm-chart-bg: #ffffff;
-  --mm-chart-grid: #e5e7eb;
-  --mm-chart-1: #111111;
-  --mm-chart-2: #a1a1aa;
-  --mm-overlay: rgb(0 0 0 / 0.45);
+  --mm-chart-grid: #d7e2db;
+  --mm-chart-1: #157a4b;
+  --mm-chart-2: #8aa898;
+  --mm-overlay: rgb(20 32 24 / 0.4);
   color-scheme: light;
 }
 
