@@ -27,7 +27,7 @@ function Page() {
   const [search, setSearch] = useState("");
   const [open, setOpen] = useState(false);
   const [date, setDate] = useState("");
-  const [form, setForm] = useState({ serviceType: serviceType || "PAYMENT_TRANSFER", workflowType: "CUSTOMER_FIRST", customerName: "", customerMobile: "", principal: "", commissionRate: "", collect: "", channel: "CASH" as "CASH" | "ONLINE", bank: "" });
+  const [form, setForm] = useState({ serviceType: serviceType || "PAYMENT_TRANSFER", workflowType: "CUSTOMER_FIRST", customerName: "", customerMobile: "", principal: "", commissionRate: "", collect: "", sentChannel: "CASH" as "CASH" | "ONLINE", sentBank: "", payChannel: "CASH" as "CASH" | "ONLINE", payBank: "" });
   useEffect(() => { setDate(new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date())); }, []);
   useEffect(() => { setForm((prev) => ({ ...prev, serviceType: serviceType || prev.serviceType })); }, [serviceType]);
   const sourceData = sources.data?.ok ? sources.data.data : undefined;
@@ -63,7 +63,7 @@ function Page() {
           <table className="w-full min-w-[720px] text-left text-xs">
             <thead>
               <tr className="text-[10px] uppercase tracking-wide text-muted">
-                <th className="px-3 py-2">Transaction</th><th>Customer</th><th>Type</th><th>Through</th><th>Principal</th><th>Commission</th><th>Status</th><th>Date</th>
+                <th className="px-3 py-2">Transaction</th><th>Customer</th><th>Type</th><th>Sent from</th><th>Principal</th><th>Commission</th><th>Status</th><th>Date</th>
               </tr>
             </thead>
             <tbody>
@@ -88,11 +88,24 @@ function Page() {
         <div className="fixed inset-0 z-40 grid place-items-center bg-overlay p-4" onClick={(event) => { if (event.target === event.currentTarget) setOpen(false); }}>
           <form className="max-h-[90vh] w-full max-w-md overflow-auto rounded-2xl border border-line bg-card p-5" onSubmit={async (event) => {
             event.preventDefault();
-            if (form.channel === "ONLINE" && !form.bank) { setError("Choose the bank account this online transaction uses."); return; }
-            const method = form.channel === "CASH" ? "CASH" : form.bank === "UPI" ? "UPI" : "BANK";
+            const outgoing = form.serviceType !== "MONEY_RECEIVED";
+            const leg = (channel: "CASH" | "ONLINE", bank: string) => {
+              if (channel === "ONLINE" && !bank) return null;
+              const method = channel === "CASH" ? "CASH" : bank === "UPI" ? "UPI" : "BANK";
+              return { method, bankAccountId: method === "BANK" ? bank : "" };
+            };
+            const sent = leg(form.sentChannel, form.sentBank);
+            const paid = leg(form.payChannel, form.payBank);
+            if (outgoing && !sent) { setError("Choose the bank this amount is deducted from, or choose cash."); return; }
+            if (!outgoing && form.collect && !paid) { setError("Choose where the customer paid."); return; }
+            if (form.collect && !paid) { setError("Choose where the customer paid: cash or a bank."); return; }
+            const paidEnough = Number(form.collect || 0) >= principal && principal > 0;
+            const workflowType = outgoing && form.workflowType === "CUSTOMER_FIRST" && !paidEnough ? "BUSINESS_FIRST" : form.workflowType;
             const result = await createTransaction({ data: {
-              ...form, date, idempotencyKey: newKey(),
-              collection: form.collect ? { amount: form.collect, method, bankAccountId: method === "BANK" ? form.bank : "" } : null,
+              serviceType: form.serviceType, workflowType, customerName: form.customerName, customerMobile: form.customerMobile,
+              principal: form.principal, commissionRate: form.commissionRate, date, idempotencyKey: newKey(),
+              payout: outgoing && sent ? { amount: form.principal, method: sent.method, bankAccountId: sent.bankAccountId } : null,
+              collection: form.collect && paid ? { amount: form.collect, method: paid.method, bankAccountId: paid.bankAccountId } : null,
             } });
             if (!result.ok) setError(result.error);
             else {
@@ -101,6 +114,7 @@ function Page() {
               setForm({ ...form, customerName: "", customerMobile: "", principal: "", collect: "" });
               await client.invalidateQueries({ queryKey: ["txns"] });
               await client.invalidateQueries({ queryKey: ["dash"] });
+              await client.invalidateQueries({ queryKey: ["sources"] });
             }
           }}>
             <div className="mb-3 flex items-center justify-between"><h2 className="text-lg font-semibold">{title === "Transactions" ? "New transaction" : title}</h2><button type="button" onClick={() => setOpen(false)} aria-label="Close">×</button></div>
@@ -111,8 +125,9 @@ function Page() {
             <Field label="Principal amount (₹)"><TextInput inputMode="decimal" value={form.principal} onChange={(event) => setForm({ ...form, principal: event.target.value })} required /></Field>
             <Field label="Commission rate (%)"><TextInput inputMode="decimal" value={form.commissionRate} placeholder={String(rateDefault)} onChange={(event) => setForm({ ...form, commissionRate: event.target.value })} /></Field>
             <div className="grid grid-cols-2 gap-2 rounded-lg bg-paper-2 p-3 text-xs"><span className="text-muted">Commission</span><b>{format(commission.toFixed(2))}</b><span className="text-muted">Customer total</span><b>{format((principal + commission).toFixed(2))}</b></div>
-            <Field label="Collect now" hint="Leave blank to record the order only. The amount then moves in the account you choose."><TextInput inputMode="decimal" value={form.collect} onChange={(event) => setForm({ ...form, collect: event.target.value })} /></Field>
-            <ChannelFields channel={form.channel} bankId={form.bank} sources={sourceData} onChannel={(value) => setForm({ ...form, channel: value, bank: value === "CASH" ? "" : form.bank })} onBank={(value) => setForm({ ...form, bank: value })} />
+            <Field label="Collect now" hint="What the customer handed over. Leave blank if they have not paid yet."><TextInput inputMode="decimal" value={form.collect} onChange={(event) => setForm({ ...form, collect: event.target.value })} /></Field>
+            {form.collect ? <ChannelFields label="Customer paid into" hint="Cash, or the bank where this payment was received." mode="in" amount={Number(form.collect)} channel={form.payChannel} bankId={form.payBank} sources={sourceData} onChannel={(value) => setForm({ ...form, payChannel: value, payBank: value === "CASH" ? "" : form.payBank })} onBank={(value) => setForm({ ...form, payBank: value })} /> : null}
+            {form.serviceType === "MONEY_RECEIVED" ? null : <ChannelFields label="Sent from" hint="The principal is deducted from cash or from this bank. Example: ₹10,000 for Sandeep Gaikwad sent from ICICI." mode="out" amount={principal} channel={form.sentChannel} bankId={form.sentBank} sources={sourceData} onChannel={(value) => setForm({ ...form, sentChannel: value, sentBank: value === "CASH" ? "" : form.sentBank })} onBank={(value) => setForm({ ...form, sentBank: value })} />}
             {error ? <Notice>{error}</Notice> : null}
             <div className="mt-3 flex justify-end gap-2">
               <button type="button" className="rounded-lg border border-line px-3 py-2 text-sm" onClick={() => setOpen(false)}>Cancel</button>

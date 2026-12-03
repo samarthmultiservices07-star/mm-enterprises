@@ -51,7 +51,7 @@ function Detail() {
       <Card><p className="text-sm">Collected {format(txn.collected)} · Paid out {format(txn.paidOut)} · Held {format(txn.held)} · Receivable {format(txn.receivable)}</p></Card>
       {!closed ? (
         <Card className="space-y-3">
-          <ChannelFields channel={channel} bankId={bank} sources={sourceData} onChannel={setChannel} onBank={setBank} />
+          <ChannelFields label="Cash or bank" hint="Collect adds money here. Pay out deducts it from here." channel={channel} bankId={bank} sources={sourceData} onChannel={setChannel} onBank={setBank} />
           <Field label="Amount"><TextInput inputMode="decimal" value={amount} onChange={(event) => setAmount(event.target.value)} /></Field>
           <div className="flex flex-wrap gap-2">
             <Button type="button" onClick={() => void act("collect")}>Collect</Button>

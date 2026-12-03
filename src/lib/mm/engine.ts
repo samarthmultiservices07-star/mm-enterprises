@@ -1412,8 +1412,13 @@ export async function createTransaction(
   if (input.workflowType === "BUSINESS_FIRST" && input.collection && !input.payout) {
     throw new BooksError("Record the payout before collection on a business-first transaction");
   }
-  if (input.payout) await applyLeg(sql, actor, biz, txn, "PAYOUT", input.payout);
-  if (input.collection) await applyLeg(sql, actor, biz, txn, "COLLECTION", input.collection);
+  if (input.workflowType === "CUSTOMER_FIRST") {
+    if (input.collection) await applyLeg(sql, actor, biz, txn, "COLLECTION", input.collection);
+    if (input.payout) await applyLeg(sql, actor, biz, txn, "PAYOUT", input.payout);
+  } else {
+    if (input.payout) await applyLeg(sql, actor, biz, txn, "PAYOUT", input.payout);
+    if (input.collection) await applyLeg(sql, actor, biz, txn, "COLLECTION", input.collection);
+  }
   await audit(sql, actor, "transaction.create", "transaction", txnId, {
     service: input.serviceType,
     principal: formatPaise(principal),
@@ -1593,16 +1598,16 @@ export async function listTransactions(
      from txns t
      left join customers c on c.id = t.customer_id
      left join lateral (
-       select case
-         when p.payment_method = 'CASH' then 'Cash'
+       select case when p.payment_type = 'BENEFICIARY_PAYOUT' then 'From ' else 'Into ' end || case
+         when p.payment_method = 'CASH' then 'cash'
          when p.payment_method = 'UPI' then 'UPI'
-         else coalesce(b.nickname, a.name)
+         else coalesce(b.bank_name || ' · ' || b.nickname, a.name)
        end as channel
        from payments p
        join ledger_accounts a on a.id = p.account_id
        left join bank_accounts b on b.ledger_account_id = p.account_id and b.business_id = p.business_id
        where p.transaction_id = t.id and p.business_id = t.business_id and p.payment_status = 'POSTED'
-       order by p.created_at desc
+       order by case when p.payment_type = 'BENEFICIARY_PAYOUT' then 0 else 1 end, p.created_at desc
        limit 1
      ) pay on true
      where ${where}
